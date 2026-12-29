@@ -267,7 +267,7 @@ The only file the Overview needs (spec 5.3, 7.1).
 | `changes` | `date`, `previous`, `summary`, `models_new`, `models_retired`, `models_returned` of the newest changes file |
 | `directory` | `segments`, `engine_groups`, `plans`, `plan_footnotes`, `leasing_101`, `promos` (`name`, `slot`, `badge_bit`, `footnote`), `scoring` (weights, momentum cap, new-configuration momentum, bonuses, hot thresholds), `min_group`, `not_collected`. No dealers |
 
-`next_run` is the first Monday on or after the newest snapshot date plus 6 days (spec 4.1).
+`next_run` is the newest snapshot date plus 2 days (`min_snapshot_age_days`, spec 4.1).
 
 ### dashboard/deals.json
 

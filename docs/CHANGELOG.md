@@ -3,6 +3,15 @@ Last verified against the code: 2026-12-29.
 
 # Changelog
 
+## 1.2.1 — 2026-12-29
+
+Every-other-day cadence (spec rev 41, spec 4.1).
+
+- One snapshot every other day instead of every Monday: `min_snapshot_age_days` 6 → 2. The job's cron in the private repository becomes daily (05:17 UTC); the guard skips the days between, so a failed or missed run is retried the next day. Anchor: the run of 2026-12-29, next 2026-12-31.
+- `next_run` is the newest snapshot date plus 2 days.
+- The dashboard warns when the newest snapshot is older than 4 days instead of 9 (`stale_after_days`); its texts say every other day.
+- A model retires after three runs without offers, now about six days.
+
 ## 1.2.0 — 2026-12-29
 
 When to buy (spec rev 40, spec 7.7).
