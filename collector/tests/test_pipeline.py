@@ -220,13 +220,13 @@ def test_synthetic_expected_output(three: Settings) -> None:
     assert published == [exp["runs"][-1]["public_configurations"]]
 
 
-def test_next_run_is_the_following_monday() -> None:
-    assert next_run("2026-12-29", 6) == "2027-01-04"
-    assert next_run("2027-01-04", 6) == "2027-01-11"
+def test_next_run_is_two_days_later() -> None:
+    assert next_run("2026-12-29", 2) == "2026-12-31"
+    assert next_run("2026-12-31", 2) == "2027-01-02"
 
 
-def test_weekly_skip_guard(settings: Settings, synthetic: list[dict[str, Any]]) -> None:
+def test_every_other_day_skip_guard(settings: Settings, synthetic: list[dict[str, Any]]) -> None:
     process_raw(settings, synthetic[0])  # snapshot of 2026-09-15
-    assert guard_skip(settings, "2026-09-23") is None
-    assert guard_skip(settings, "2026-09-21") is None
-    assert guard_skip(settings, "2026-09-20") == "2026-09-15"
+    assert guard_skip(settings, "2026-09-16") == "2026-09-15"
+    assert guard_skip(settings, "2026-09-17") is None
+    assert guard_skip(settings, "2026-09-18") is None

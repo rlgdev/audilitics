@@ -1,6 +1,6 @@
 [project]
 name = "audilitics-collector"
-version = "1.2.0"
+version = "1.2.1"
 description = "Collector for the Audi 'gotowe do odbioru' stock feed (Audilitics)"
 requires-python = ">=3.12"
 dependencies = [
