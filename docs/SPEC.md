@@ -1,8 +1,8 @@
-> Exported from the Claude Doc "Audilitics — Specification" (doc rev 65, 2026-10-13; spec rev 38, public trends edition), with rev 39 (2026-10-22, weekly cadence), rev 40 (2026-12-29, When to buy) and rev 41 (2026-12-29, every-other-day cadence) applied to this export. Source of truth for scope.
+> Exported from the Claude Doc "Audilitics — Specification" (doc rev 65, 2026-10-13; spec rev 38, public trends edition), with rev 39 (2026-10-22, weekly cadence), rev 40 (2026-12-29, When to buy), rev 41 (2026-12-29, every-other-day cadence) and rev 42 (2026-12-29, week-based rules and weekly points) applied to this export. Source of truth for scope.
 
 # Audilitics — Specification
 
-2026-12-29 · @Roman · rev 41
+2026-12-29 · @Roman · rev 42
 
 Audilitics is a public GitHub Pages dashboard of price trends in the Audi “gotowe do odbioru” stock, fed every other day by an automated collector. The public site shows aggregates only: trends, model statistics and deal scores per configuration. Offer-level tables stay in a private repository and are viewed locally. No VIN, dealer stock number, offer link or phone number is collected, and nothing links to individual offers. This document is the hand-off for implementation; no code is included. Release 1.0 is already built; section 16 lists what changes for release 1.1.
 
@@ -32,7 +32,7 @@ The collector is the only moving part: it reads the feed, drops the identifying 
 | Analytics | Computed by the collector at run time and stored as JSON; the browser only filters and renders |
 | Coverage | Every offer in the feed (4,768 on 13 Oct 2026) and every card badge, aggregated; every redacted snapshot kept in the private repository |
 | Rules | Promo, plan and scoring rules live in versioned YAML (`rules/`) with a `valid_from` date, never in code |
-| Models | Discovered from the feed on every run: a model that appears is added, a model with no offers for three consecutive runs is retired; nothing is hard-coded (4.6) |
+| Models | Discovered from the feed on every run: a model that appears is added, a model with no offers for at least three consecutive runs and 21 days is retired; nothing is hard-coded (4.6) |
 | Publication guard | A check run before every push and in the public repository’s CI; it fails when public data holds an identifier, a link to audi.pl, a dealer, a file outside the public layout, or a figure resting on fewer than 3 offers (10.5) |
 
 Sections 2–6 define the data side, 7–8 the dashboards, 9–12 delivery, 13–15 the hand-over material, 16 the change from release 1.0.
@@ -232,7 +232,7 @@ Issues are created in the private repository with the GitHub CLI inside the job;
 
 | File | Holds |
 |---|---|
-| `collector/config.yaml` | Base URL, page size, request budget, back-off, thresholds of 4.3, User-Agent, `discarded_fields` (3.5), `public_min_group: 3` (5.5), public repository name |
+| `collector/config.yaml` | Base URL, page size, request budget, back-off, thresholds of 4.3, the retirement rule of 4.6 (`empty_runs_to_retire: 3`, `retire_after_days: 21`), `week_days: 6` (shortest gap that counts as a week, 6.3 and 7.4), User-Agent, `discarded_fields` (3.5), `public_min_group: 3` (5.5), public repository name |
 | `rules/promo_rules.yaml` | Slider parameters, badge rules and model lists of 3.4, each rule set with `valid_from` |
 | `rules/plans.yaml` | Footnote to plan mapping of section 6 (`APL-1`, `APL-2`, `APL-2-EV`, `APL-3`) |
 | `rules/scoring.yaml` | Deal-score weights, caps and hot thresholds of section 6 |
@@ -249,7 +249,7 @@ The set of models is read from the feed on every run, never from a hand-written 
 | New model | A `model` value in `get2.php` items or in `data_models2.json` that is not in `meta/models.json` | Add it with `first_seen` = run date, status `active`, a slug from the name (`Audi Q6 Sportback e-tron` → `q6-sportback-e-tron`), a segment from the name rules below, and a display order after the last model of the same segment; listed under “new models” in the run report and in the Changes view |
 | New engine group or dealer | A `silnik2` or `dealer_nr` value not seen before | Appended to the directories (dealers in the private repository only); an engine group takes the next free colour slot in its model (8.2) |
 | Model with zero cars | No item with that `model` in an `ok` snapshot | `empty_runs` incremented; stays `active` |
-| Retire | `empty_runs` reaches 3 (about six days) | Status `retired`, `retired_on` = run date; hidden from the model board and filters by default, kept in trends, Changes and the Model page; listed under “retired models” |
+| Retire | `empty_runs` is at least 3 and the run date is at least 21 days after `last_seen` (`first_seen` for a model never seen with offers) | Status `retired`, `retired_on` = run date; hidden from the model board and filters by default, kept in trends, Changes and the Model page; listed under “retired models” |
 | Return | A retired model appears again | Status `active` again, `empty_runs` reset, keeps its slug and history |
 | Renamed model on the site | A new name whose cars carry the model-code prefix (first three characters of `kod_modelowy`) of a retired or empty model | Added as a new model and flagged `possible_rename_of` in the report; a maintainer may merge the two in `rules/models.yaml` |
 
@@ -257,7 +257,7 @@ Segment from the name: S / RS when the name starts with `Audi RS`, or with `Audi
 
 Body type from the name, because the feed has none: GT for e-tron GT models; allroad / allstreet; Avant; Limousine (and A8, S8); SUV Sportback for a Q model with `Sportback`, SUV for the other Q models; Sportback; otherwise Other. An override outside this list fails the run.
 
-The retirement threshold (`empty_runs: 3`) lives in `collector/config.yaml`. A model retired by mistake is reactivated by the next run that lists cars for it, so the rule is safe to leave automatic.
+The retirement thresholds (`empty_runs_to_retire: 3`, `retire_after_days: 21`) live in `collector/config.yaml`. A model retired by mistake is reactivated by the next run that lists cars for it, so the rule is safe to leave automatic.
 
 ## 5. Data model and file layout
 
@@ -387,7 +387,7 @@ The Changes page compares a run with the run before it; there is no free choice 
 |---|---|---|
 | Discount depth `D` | 35 | Percentile rank of `discount_pct` |
 | Price position `P` | 25 | 100 minus the percentile rank of `special` within the same model and engine group |
-| Momentum `M` | 20 | Fall of the offer’s configuration median special since the previous `ok` snapshot: 0 % → 0, 5 % or more → 100, linear between; a configuration that is new, or had fewer than 3 priced offers before, scores 50 |
+| Momentum `M` | 20 | Fall of the offer’s configuration median special since the week reference, the newest `ok` snapshot at least 6 days older (`week_days`; the previous one when none is that old): 0 % → 0, 5 % or more → 100, linear between; a configuration that is new, or had fewer than 3 priced offers before, scores 50 |
 | Rate value `R` | 10 | 100 minus the percentile rank of `rate / special` within the same model and `plan_code` |
 | Promo bonus `B` | up to 10 | Insurance for 1 zł +4, Final Edition or +15 000 zł badge +4, best-offer badge +2 |
 
@@ -436,7 +436,7 @@ One app, two builds. The public build (`EDITION=public`) has six routes and read
 
 | Route | Build | Purpose | Data read | Content |
 |---|---|---|---|---|
-| `#/` Overview | both | Stock at a glance and what moved | `latest.json`, `trends.json` | Freshness line (snapshot date, next run, status); KPI row: offers in stock with delta vs previous run, models, median discount %, lowest rate (with model and plan), configurations with a price drop; “Hot deals of the last month” panel of up to 8 configuration cards right under the KPI row (7.6); two small trend charts (offers over time; median special price over time); the model board: one tile per active model with count, delta, lowest special price, median-price sparkline, promo chips; “What changed this run” panel (net additions and removals, configurations with price drops, new and retired models) with links to Changes |
+| `#/` Overview | both | Stock at a glance and what moved | `latest.json`, `trends.json` | Freshness line (snapshot date, next run, status); KPI row: offers in stock with delta vs a week earlier, models, median discount %, lowest rate (with model and plan), configurations with a price drop; “Hot deals of the last month” panel of up to 8 configuration cards right under the KPI row (7.6); two small trend charts (offers over time; median special price over time); the model board: one tile per active model with count, delta, lowest special price, median-price sparkline, promo chips; “What changed this run” panel (net additions and removals, configurations with price drops, new and retired models) with links to Changes |
 | `#/model/:slug` Model | both | One model over time and its configurations now | `models/<slug>.json` | Header with count, price range, rate range, engine groups; trend chart: median special price line with min–max band per snapshot, like-for-like index as a second small chart; engine small multiples (one line per engine group, legend + direct labels); promo mix bars per snapshot; configuration table (7.3) with a drawer per configuration. The private build adds an Offers tab with the offer table |
 | `#/deals` Best deals | both | Ranked configurations | `deals.json` | Ranked configuration table with best and median score, breakdown popover of the median components, flags, promo chips with counts; toggle “top 3 per model”; segment tabs; `hot=1` filter |
 | `#/when-to-buy` When to buy | both | Which runs had the lowest price and the highest availability | `latest.json`, `trends.json`, `models/<slug>.json` for a chosen model | Choice of all vehicles, one model (optionally one engine group) or one body type; summary cards; year calendar with the marked runs (7.7) |
@@ -475,11 +475,11 @@ Both: column chooser, column sort, sticky header, virtualised rows, `pl-PL` numb
 | Component | Contract |
 |---|---|
 | `FreshnessBar` | Snapshot date, next scheduled run, status; shows a warning strip when the newest snapshot is older than 4 days or `suspect` |
-| `KpiTile` | label, value (auto-compact), delta vs previous run with direction, optional 12-point sparkline |
-| `ModelTile` | model name, count, delta, lowest special price, sparkline, up to three promo chips, link to Model |
+| `KpiTile` | label, value (auto-compact), delta vs the week reference (6.3) with direction, optional sparkline with one point per week over the last 84 days |
+| `ModelTile` | model name, count, delta vs the week reference (6.3), lowest special price, sparkline with one point per week over the last 84 days, up to three promo chips, link to Model |
 | `TrendChart` | ECharts line; crosshair with a tooltip listing every series at that date; one y-axis; 2 px lines; 8 px end markers; legend when 2+ series |
 | `RangeChart` | Median line with min–max band at ~10 % opacity |
-| `PromoMixChart` | Stacked bars per snapshot, one fixed colour per promo, 2 px surface gaps |
+| `PromoMixChart` | Stacked bars per week, one fixed colour per promo, 2 px surface gaps |
 | `PromoChip` | Site wording verbatim, fixed colour per promo, tooltip with the footnote text; optional count |
 | `ScoreBreakdown` | Popover with the five components and the formula; for a configuration it shows the median components next to the best and median score, noting that medians do not add up |
 | `DataTable` | TanStack Table wrapper: columns, sorting, chooser, virtualisation, CSV export |
@@ -488,6 +488,8 @@ Both: column chooser, column sort, sticky header, virtualised rows, `pl-PL` numb
 | `ThemeToggle` | Light, dark, system |
 | `EmptyState`, `ErrorState` | Plain-language text with the action that fixes it (“No configurations match these filters. Clear filters”) |
 | `HotConfigCard` | model, engine and model year, offers, median special price, drop inside the window (amount and %, down-arrow icon, good colour, label), best score, up to two promo chips, sparkline of the window’s median-price points; the whole card links to `#/model/:slug?config=<config_key>` |
+
+Line charts, promo mix bars and sparklines show one point per week: the first run, then each run at least 6 days after the last kept one, and always the newest. The points are chosen over the whole history before the period filter applies, so they do not move when later runs arrive. When to buy (7.7) and Changes keep every run.
 
 ### 7.5 Behaviour
 
@@ -738,7 +740,7 @@ Release 1.1 is accepted when every item below passes on the fixtures and on one 
 - Keyboard-only walkthrough: filters, model tile, hot card, configuration drawer, theme toggle, all reachable with a visible focus ring.
 - README “Start here” table, runbook and ADRs exist; `make setup && make test` passes on a clean clone of the public repository without access to the private one.
 - Hot deals: the Overview panel shows at most 8 cards, every card’s configuration meets a rule of 6.5 inside the last 31 days, “See all” opens `#/deals?hot=1` with the same configurations first, and with a single snapshot the panel shows its empty state.
-- Model lifecycle: on the fixture followed by three simulated runs without Audi A8, A8 becomes `retired`, leaves the model board and the model filter, and stays reachable at `#/model/a8` and in trends; a simulated run with a new model `Audi Q9` adds it with slug `q9`, segment Q, and lists it under new models in Changes; a later run with A8 offers sets it `active` again.
+- Model lifecycle: on the fixture followed by three simulated runs without Audi A8 that span at least 21 days, A8 becomes `retired`, leaves the model board and the model filter, and stays reachable at `#/model/a8` and in trends; a simulated run with a new model `Audi Q9` adds it with slug `q9`, segment Q, and lists it under new models in Changes; a later run with A8 offers sets it `active` again.
 - Public history: the guard and the identifier check pass on every commit of the public repository (`git rev-list --all`), so no commit ever held a raw feed, a bundle copy, an offer-level file or a VIN.
 
 ### 12.2 Test plan
@@ -807,6 +809,8 @@ Decided in rev 38 (13 Oct 2026, by the owner; ADR-0009):
 
 Added in rev 40 (29 Dec 2026, at the owner’s request): the When to buy page (7.7), body types (4.6), body and engine-group like-for-like series (6.1).
 
+Added in rev 42 (29 Dec 2026, at the owner’s request): because runs are every other day, rules that counted runs cover about the same time as with weekly runs. Retirement also needs 21 days since the model was last seen (4.6); momentum and the Overview deltas compare with the run about a week earlier (6.3); line charts, promo bars and sparklines show one point per week (7.4). Run-to-run figures (Changes, drop streaks, flags, net added and removed, like-for-like) and published history are unchanged.
+
 Decided in rev 41 (29 Dec 2026, by the owner):
 
 - Cadence: every other day, anchored on the run of 29 Dec 2026 (next 31 Dec 2026). The job fires daily at 05:17 UTC; the guard drops from 6 to 2 days, so the days between are skipped and a failed or missed run is retried the next day. The staleness warning drops from 9 to 4 days.
@@ -846,7 +850,7 @@ Open (defaults apply until decided):
 | Deal score | 0–100 ranking of offers defined in 6.3; published per configuration as best and median score |
 | Net added / removed | Sum of the positive / negative changes in configuration counts between two runs; a lower bound of turnover |
 | Hot deal | Configuration in stock whose median price improved inside the last 31 days per 6.5; shown on the main screen |
-| Retired model | Model with no offers in three consecutive runs; hidden by default, history kept, reactivated automatically when offers return |
+| Retired model | Model with no offers in at least three consecutive runs and for at least 21 days; hidden by default, history kept, reactivated automatically when offers return |
 
 Sources: gotowedoodbioru.audi.pl (feed, footnotes and bundle read on 13 Oct 2026); Regulamin of audi.pl, §8.2–8.3 (read 13 Oct 2026); ustawa o ochronie baz danych, art. 7, 8 and 8a (Dz.U. 2024 poz. 1769); CJEU C-319/22 on VINs as personal data; the `dataviz`, `frontend-design` and `xlsx` skills bundled with Claude; workbook `Audi_gotowe_do_odbioru_2026-10-13.xlsx`.
 

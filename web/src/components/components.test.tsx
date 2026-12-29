@@ -20,6 +20,16 @@ describe.each(['light', 'dark'])('components in %s theme', (theme) => {
     expect(screen.getByText('down')).toBeInTheDocument(); // direction is never colour alone
   });
 
+  it('KpiTile names the run its delta compares with', () => {
+    wrap(<KpiTile label="Cars in stock" value="1" delta={1} deltaFormat={String} since="2026-12-21" />);
+    expect(screen.getByText(/since 21 gru 2026/)).toBeInTheDocument();
+  });
+
+  it('KpiTile falls back to the previous run', () => {
+    wrap(<KpiTile label="Cars in stock" value="1" delta={1} deltaFormat={String} since={null} />);
+    expect(screen.getByText(/vs previous run/)).toBeInTheDocument();
+  });
+
   it('Delta says "no change" for zero', () => {
     wrap(<Delta value={0} format={String} />);
     expect(screen.getByText('no change')).toBeInTheDocument();

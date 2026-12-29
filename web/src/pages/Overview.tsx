@@ -9,9 +9,10 @@ import { EmptyState, ErrorState, ShowData, SimpleTable } from '../components/com
 import { FilterRow } from '../components/FilterRow';
 import { FreshnessBar, HotConfigCard, KpiTile, ModelTile } from '../components/tiles';
 import { useData } from '../lib/data';
-import { filterConfigs, periodSlice, useUrlState } from '../lib/filters';
-import { fmtDate, fmtInt, fmtPLN, fmtPct, fmtRange } from '../lib/format';
+import { filterConfigs, useUrlState } from '../lib/filters';
+import { daysBetween, fmtDate, fmtInt, fmtPLN, fmtPct, fmtRange } from '../lib/format';
 import type { SeriesSet, Trends } from '../lib/types';
+import { EMPTY, pick, weeklyInPeriod, weeklyIndices } from '../lib/weekly';
 
 function lastOf<T>(a: T[] | undefined): T | null {
   return a && a.length ? a[a.length - 1] : null;
@@ -26,18 +27,31 @@ export function Overview() {
     (f.retired || m.status === 'active' || f.models.includes(m.slug))
     && (!f.segment || m.segment === f.segment) && (!f.models.length || f.models.includes(m.slug))), [latest, f]);
 
+  const t = trends.data;
+  const set: SeriesSet | null = t ? (f.segment ? t.segments[f.segment] : t.totals) : null;
+  const allDates: string[] = t?.dates ?? EMPTY;
+  const keep = useMemo(() => weeklyInPeriod(allDates, f.period), [allDates, f.period]);
+  const dates = useMemo(() => pick(allDates, keep), [allDates, keep]);
+  const offersShown = useMemo(() => pick(set?.offers, keep), [set, keep]);
+  const medianShown = useMemo(() => pick(set?.special_median, keep), [set, keep]);
+  const offersSeries = useMemo(() => [{ name: 'Offers in stock', data: offersShown, slot: 1 }], [offersShown]);
+  const medianSeries = useMemo(() => [{ name: 'Median special price', data: medianShown, slot: 1 }], [medianShown]);
+  const offersSpark = useMemo(() => {
+    const newest = allDates[allDates.length - 1];
+    return pick(set?.offers, weeklyIndices(allDates).filter((i) => daysBetween(allDates[i], newest) <= 84));
+  }, [allDates, set]);
+
   if (error) return <ErrorState error={error} retry={() => location.reload()} />;
   if (!latest) return <div className="page loading" aria-busy="true"><p className="muted">Loading…</p></div>;
   if (!latest.run.data_date) return <EmptyState>No run has been collected yet. The collector runs every other day.</EmptyState>;
 
-  const t = trends.data;
-  const set: SeriesSet | null = t ? (f.segment ? t.segments[f.segment] : t.totals) : null;
   const scope = f.segment ? `segment ${f.segment}` : 'all models';
-  const [i0, i1] = t ? periodSlice(t.dates, f.period) : [0, 0];
-  const dates = t ? t.dates.slice(i0, i1) : [];
-  const sl = <T,>(a: T[] | undefined) => (a ?? []).slice(i0, i1);
   const offers = set?.offers ?? [];
-  const delta = offers.length > 1 ? offers[offers.length - 1] - offers[offers.length - 2] : null;
+  const since = latest.run.compared_with ?? null;
+  // The offers delta uses the run the collector compared with; without it, the previous run.
+  const sinceAt = since ? allDates.indexOf(since) : -1;
+  const base = sinceAt >= 0 ? sinceAt : offers.length - 2;
+  const delta = offers.length > 1 ? offers[offers.length - 1] - offers[base] : null;
   const kp = latest.kpis;
   const ratesNow = set ? Object.entries(set.rates).map(([plan, r]) => ({ plan, v: lastOf(r.rate_min) }))
     .filter((x) => x.v != null).sort((a, b) => (a.v as number) - (b.v as number))[0] : undefined;
@@ -56,9 +70,9 @@ export function Overview() {
 
       <section aria-label="Key figures" className="kpis">
         <KpiTile label={f.segment ? `Offers in stock, ${scope}` : 'Offers in stock'} value={fmtInt(lastOf(offers))}
-          delta={delta} deltaFormat={fmtInt} spark={offers} />
+          delta={delta} deltaFormat={fmtInt} since={sinceAt >= 0 ? since : null} spark={offersSpark} />
         <KpiTile label="Models with offers" value={fmtInt(f.segment ? tiles.filter((m) => m.offers > 0).length : kp.models.value)}
-          delta={f.segment ? null : kp.models.delta} deltaFormat={fmtInt} />
+          delta={f.segment ? null : kp.models.delta} deltaFormat={fmtInt} since={since} />
         <KpiTile label="Median discount" value={fmtPct(lastOf(set?.discount_pct_median))} sub="catalog vs special price" />
         <KpiTile label="Lowest monthly rate" value={fmtPLN(f.segment ? ratesNow?.v ?? null : kp.rate_min.rate_min)}
           sub={!f.segment && kp.rate_min.model ? `${kp.rate_min.model.replace(/^Audi /, '')}, ${kp.rate_min.plan_code}, net`
@@ -86,17 +100,17 @@ export function Overview() {
       <section className="grid-2" aria-label="Trends">
         <div className="card chart-card">
           <span className="chart-title">Offers in stock</span>
-          <span className="chart-sub">{scope}, at each collection run</span>
-          {t ? <TrendChart dates={dates} series={[{ name: 'Offers in stock', data: sl(offers), slot: 1 }]} format={fmtInt} axisFormat={(v) => fmtInt(v)} yMin={0} label="Offers in stock over time" />
+          <span className="chart-sub">{scope}, one point per week</span>
+          {t ? <TrendChart dates={dates} series={offersSeries} format={fmtInt} axisFormat={fmtInt} yMin={0} label="Offers in stock over time" />
             : <div className="chart" />}
-          <ShowData><SimpleTable headers={['Date', 'Offers']} rows={dates.map((d, i) => [fmtDate(d), fmtInt(sl(offers)[i])])} numeric={[1]} /></ShowData>
+          <ShowData><SimpleTable headers={['Date', 'Offers']} rows={dates.map((d, i) => [fmtDate(d), fmtInt(offersShown[i])])} numeric={[1]} /></ShowData>
         </div>
         <div className="card chart-card">
           <span className="chart-title">Median special price</span>
           <span className="chart-sub">{scope}, PLN gross</span>
-          {t ? <TrendChart dates={dates} series={[{ name: 'Median special price', data: sl(set?.special_median), slot: 1 }]} format={fmtPLN} label="Median special price over time" />
+          {t ? <TrendChart dates={dates} series={medianSeries} format={fmtPLN} label="Median special price over time" />
             : <div className="chart" />}
-          <ShowData><SimpleTable headers={['Date', 'Median special price']} rows={dates.map((d, i) => [fmtDate(d), fmtPLN(sl(set?.special_median)[i])])} numeric={[1]} /></ShowData>
+          <ShowData><SimpleTable headers={['Date', 'Median special price']} rows={dates.map((d, i) => [fmtDate(d), fmtPLN(medianShown[i])])} numeric={[1]} /></ShowData>
         </div>
       </section>
 
@@ -131,7 +145,7 @@ export function Overview() {
         {(ch.models_new.length > 0 || ch.models_retired.length > 0 || ch.models_returned.length > 0) && (
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
             {ch.models_new.map((m) => <li key={`n${m.slug}`}>New model: <Link to={`/model/${m.slug}`}>{m.model}</Link> ({m.cars_now} {m.cars_now === 1 ? 'offer' : 'offers'}){m.possible_rename_of ? `, possibly renamed from ${m.possible_rename_of}` : ''}</li>)}
-            {ch.models_retired.map((m) => <li key={`r${m.slug}`}>Retired: <Link to={`/model/${m.slug}`}>{m.model}</Link> (no offers for three runs)</li>)}
+            {ch.models_retired.map((m) => <li key={`r${m.slug}`}>Retired: <Link to={`/model/${m.slug}`}>{m.model}</Link> (no offers for at least three weeks)</li>)}
             {ch.models_returned.map((m) => <li key={`b${m.slug}`}>Back in stock: <Link to={`/model/${m.slug}`}>{m.model}</Link></li>)}
           </ul>
         )}

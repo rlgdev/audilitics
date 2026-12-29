@@ -28,7 +28,7 @@ are reproduced. Every public figure rests on at least 3 offers (spec 5.5).
 | Fix a failed run or a guard failure | [docs/runbook.md](docs/runbook.md): [failed run](docs/runbook.md#failed-run-collector-failure), [guard failure](docs/runbook.md#guard-failure-publication-guard) |
 | Change the score | [rules/scoring.yaml](rules/scoring.yaml) (new rule set), then `make rebuild DATA=../audilitics-private/data` ([analytics](docs/analytics.md#deal-score-spec-63)) |
 | Add a page | `web/src/pages/` (public) or `web/src/pages/private/` (private build only), route in [web/src/app/routes.tsx](web/src/app/routes.tsx), rules in [docs/design-system.md](docs/design-system.md) |
-| Understand what the project must do | [docs/SPEC.md](docs/SPEC.md) (rev 41) |
+| Understand what the project must do | [docs/SPEC.md](docs/SPEC.md) (rev 42) |
 | Understand the feed and its fields | [docs/data-source.md](docs/data-source.md) |
 | Understand the files under `data/` | [docs/data-model.md](docs/data-model.md) and [collector/schemas/](collector/schemas/) |
 | Know why something is built the way it is | [docs/decisions/](docs/decisions/) |

@@ -29,7 +29,9 @@ Offers without a special price stay in counts but are left out of price statisti
 
 Engine-group series in `models/<slug>.json` carry `offers`, `priced`, `special_min` and `special_median` under the same rules, plus the group’s colour `slot` (spec 8.2). Configuration statistics add `discount_pct_max`, `catalog_median` and `price_30d_median`.
 
-The Overview KPIs in `latest.json` are totals: offers with delta and a 12-point sparkline, models with offers, median discount %, the lowest published rate with its model and plan, and `config_drops`.
+The Overview KPIs in `latest.json` are totals: offers with delta and sparkline, models with offers, median discount %, the lowest published rate with its model and plan, and `config_drops`.
+
+Deltas compare with the week reference, `week_reference()`: the newest `ok` snapshot at least 6 days (`week_days`) older than the newest one, or the previous one when none is that old; `run.compared_with` is its date. Sparklines hold one point per week, `weekly_indices()`: the first snapshot, then each at least 6 days after the last kept one, and always the newest; the points within 84 days of the newest are published.
 
 ### Like-for-like index
 
@@ -69,7 +71,7 @@ The Changes page has a run picker of `ok` snapshots and shows the chosen run aga
 |---|---|---|
 | Discount depth `D` | 0.35 | Percentile rank of `discount_pct` within the model |
 | Price position `P` | 0.25 | 100 minus the percentile rank of `special` within the same model and engine group (`silnik2`) |
-| Momentum `M` | 0.20 | Fall of the configuration’s median special since the previous `ok` snapshot: `drop = (prev_median - median_now) / prev_median`, `M = 100 × min(max(drop, 0), 0.05) / 0.05`. `prev_median` counts only when the configuration had at least 3 priced offers there; a new configuration, or one with fewer than 3 priced offers before, scores 50 (`momentum_new_car`) |
+| Momentum `M` | 0.20 | Fall of the configuration’s median special since the week reference (the newest `ok` snapshot at least 6 days older, else the previous one; `week_reference()`): `drop = (prev_median - median_now) / prev_median`, `M = 100 × min(max(drop, 0), 0.05) / 0.05`. `prev_median` counts only when the configuration had at least 3 priced offers there; a new configuration, or one with fewer than 3 priced offers before, scores 50 (`momentum_new_car`) |
 | Rate value `R` | 0.10 | 100 minus the percentile rank of `rate / special` within the same model and `plan_code`, among offers with a rate. An offer without a rate scores 0 |
 | Promo bonus `B` | up to 10 | Insurance badge +4; Final Edition or +15 000 zł badge +4; best-offer badge +2 (badge bits) |
 

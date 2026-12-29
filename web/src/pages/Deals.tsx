@@ -10,6 +10,7 @@ import { useData } from '../lib/data';
 import { SEGMENT_LABEL, SEGMENT_TO_CODE, filterConfigs, useUrlState } from '../lib/filters';
 import { fmtRange } from '../lib/format';
 import type { ConfigRow, DealsFile, ModelFile, Segment } from '../lib/types';
+import { EMPTY } from '../lib/weekly';
 
 const SEGS: Segment[] = ['A', 'Q', 'S/RS', 'e-tron'];
 
@@ -65,7 +66,7 @@ export function Deals() {
         <DataTable noun={['configuration', 'configurations']} rows={visible} columns={columns} rowKey={(r) => r.config_key} storageKey="deals" csvName="audilitics-best-configurations.csv"
           defaultSort={hot ? undefined : { id: 'score_best', desc: true }} onRowClick={setDrawer} caption="Best deals by configuration" height={640} />
       )}
-      {drawer && <ConfigDrawer row={drawer} history={history} dates={modelFile.data?.dates ?? []} onClose={() => setDrawer(null)} />}
+      {drawer && <ConfigDrawer row={drawer} history={history} dates={modelFile.data?.dates ?? EMPTY} onClose={() => setDrawer(null)} />}
     </div>
   );
 }

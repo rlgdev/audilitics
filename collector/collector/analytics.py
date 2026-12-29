@@ -23,6 +23,26 @@ def days_between(a: str, b: str) -> int:
     return (Date.fromisoformat(b) - Date.fromisoformat(a)).days
 
 
+def week_reference(dates: list[str], i: int, week_days: int) -> int | None:
+    """Index of the newest run at least `week_days` older than dates[i]; i - 1 when no run is that old;
+    None for the first run. `dates` is sorted, oldest first."""
+    if i <= 0:
+        return None
+    return next((j for j in range(i - 1, -1, -1) if days_between(dates[j], dates[i]) >= week_days), i - 1)
+
+
+def weekly_indices(dates: list[str], week_days: int) -> list[int]:
+    """One run per week: the first run, then each run at least `week_days` after the last kept one, and always the
+    newest. Chosen forwards, so the kept points do not move when later runs arrive (only the appended newest does)."""
+    kept: list[int] = []
+    for i, d in enumerate(dates):
+        if not kept or days_between(dates[kept[-1]], d) >= week_days:
+            kept.append(i)
+    if dates and kept[-1] != len(dates) - 1:
+        kept.append(len(dates) - 1)
+    return kept
+
+
 def round_half_up(x: float) -> int:
     return int(math.floor(x + 0.5))
 
@@ -99,8 +119,9 @@ def rate_min_overall(st: dict[str, Any]) -> tuple[float | None, str | None, int]
 
 # ---- 6.3 deal score ------------------------------------------------------------------------------------------
 def score_offers(offers: list[Offer], prev_median: dict[str, float], rules: Rules) -> dict[str, dict[str, Any]]:
-    """Score every priced offer of one snapshot. `prev_median` holds the previous snapshot's median special of
-    each configuration that had at least the minimum group of priced offers there (spec 6.3, Momentum)."""
+    """Score every priced offer of one snapshot. `prev_median` holds the median special, at the week reference
+    snapshot, of each configuration that had at least the minimum group of priced offers there (spec 6.3,
+    Momentum)."""
     sc = rules.scoring
     w = sc["weights"]
     cap = float(sc["momentum_cap_pct"])

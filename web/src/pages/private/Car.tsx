@@ -9,6 +9,7 @@ import { ScoreBreakdown } from '../../components/tiles';
 import { toRows, useData } from '../../lib/data';
 import { fmtDate, fmtInt, fmtPLN, fmtPct } from '../../lib/format';
 import type { OfferRow, PrivateDeals, PrivateModelFile, SnapshotFile } from '../../lib/types';
+import { EMPTY, pick, weeklyPublished } from '../../lib/weekly';
 
 export function Car() {
   const { date = '', n = '' } = useParams();
@@ -21,6 +22,15 @@ export function Car() {
   const deals = useData<PrivateDeals>(date === latest?.run.data_date ? 'deals.json' : null, 'private');
   const scored = useMemo(() => toRows<OfferRow>(deals.data).find((o) => o.offer_id === offerId), [deals.data, offerId]);
   const cfg = model.data?.configurations.find((c) => c.config_key === offer?.config_key);
+  const allDates: string[] = model.data?.dates ?? EMPTY;
+  const shown = useMemo(() => {
+    const h = cfg?.history;
+    const idx = h ? weeklyPublished(allDates, h.special_median) : [];
+    return {
+      dates: pick(allDates, idx), min: pick(h?.special_min, idx), median: pick(h?.special_median, idx),
+      max: pick(h?.special_max, idx), count: pick(h?.offers, idx).map((v) => v ?? 0),
+    };
+  }, [cfg, allDates]);
 
   if (snap.error) return <ErrorState error={snap.error} />;
   if (!snap.data) return <div className="page loading" aria-busy="true"><p className="muted">Loading…</p></div>;
@@ -32,8 +42,6 @@ export function Car() {
       </div>
     );
   }
-  const dates = model.data?.dates ?? [];
-  const idx = cfg ? dates.map((_, i) => i).filter((i) => cfg.history.special_median[i] != null) : [];
   return (
     <div className="page">
       <div className="page-head">
@@ -53,11 +61,10 @@ export function Car() {
       </dl>
       <section className="card chart-card">
         <span className="chart-title">Median special price of its configuration</span>
-        <span className="chart-sub">{cfg?.label ?? ''}; every run in the private data, PLN gross</span>
-        {cfg && idx.length ? (
-          <RangeChart dates={idx.map((i) => dates[i])} median={idx.map((i) => cfg.history.special_median[i])}
-            min={idx.map((i) => cfg.history.special_min[i])} max={idx.map((i) => cfg.history.special_max[i])}
-            count={idx.map((i) => cfg.history.offers[i] ?? 0)} label="Configuration median special price" />
+        <span className="chart-sub">{cfg?.label ?? ''}; one point per week, PLN gross</span>
+        {shown.dates.length ? (
+          <RangeChart dates={shown.dates} median={shown.median} min={shown.min} max={shown.max}
+            count={shown.count} label="Configuration median special price" />
         ) : <p className="muted small">{model.error ? 'History could not be loaded.' : 'Loading history…'}</p>}
       </section>
     </div>
