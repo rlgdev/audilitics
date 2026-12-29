@@ -7,6 +7,7 @@
     "dates",
     "totals",
     "segments",
+    "bodies",
     "models"
   ],
   "properties": {
@@ -175,6 +176,105 @@
                 "priced",
                 "rate_min",
                 "rate_median"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "bodies": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "Sportback",
+          "Limousine",
+          "Avant",
+          "allroad / allstreet",
+          "SUV",
+          "SUV Sportback",
+          "GT",
+          "Other"
+        ]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "offers",
+          "priced",
+          "special_min",
+          "special_median",
+          "special_max",
+          "discount_pct_median",
+          "rates",
+          "promo_counts",
+          "lfl_index"
+        ],
+        "properties": {
+          "offers": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "priced": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "special_min": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "special_median": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "special_max": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "discount_pct_median": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "rates": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "priced",
+                "rate_min",
+                "rate_median"
+              ]
+            }
+          },
+          "lfl_index": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
               ]
             }
           }

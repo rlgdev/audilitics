@@ -14,7 +14,7 @@ from typing import Any
 from collector import __version__
 from collector.config import Settings
 from collector.io import sha1_file, write_json
-from collector.lifecycle import SEGMENTS
+from collector.lifecycle import BODIES, SEGMENTS
 from collector.rules import PROMO_KEYS, Rules
 
 SLIDER_KEYS = ("bo", "fe", "l101", "pu", "be", "pks")
@@ -63,8 +63,10 @@ def write_public(*, settings: Settings, rules: Rules, entries: list[dict[str, An
                  directory: list[dict[str, Any]], cfg_info: dict[str, dict[str, Any]],
                  cfg_pub: list[dict[str, dict[str, Any]]], cfg_summ: list[dict[str, dict[str, Any]]],
                  flags_by_date: list[dict[str, list[str]]], model_pub: list[dict[str, dict[str, Any]]],
-                 seg_pub: list[dict[str, dict[str, Any]]], total_pub: list[dict[str, Any]],
+                 seg_pub: list[dict[str, dict[str, Any]]], body_pub: list[dict[str, dict[str, Any]]],
+                 total_pub: list[dict[str, Any]],
                  engine_pub: list[dict[str, dict[str, dict[str, Any]]]], lfl_series: dict[str, list[float | None]],
+                 engine_lfl_series: dict[tuple[str, str], list[float | None]],
                  net: list[dict[str, tuple[int, int]]], cfg_drops: list[int | None],
                  model_low_series: dict[str, list[float | None]], sliders: list[dict[str, dict[str, int]]],
                  changes_by_date: dict[str, dict[str, Any]], hot: dict[str, dict[str, Any]],
@@ -106,6 +108,13 @@ def write_public(*, settings: Settings, rules: Rules, entries: list[dict[str, An
                   lfl_index=_null_below(lfl_series[f"seg:{s}"], ss["priced"], mg),
                   slider_counts=_slider_series(sliders, segment_models[s], ss["offers"], mg))
         segments[s] = ss
+    body_series: dict[str, dict[str, Any]] = {}
+    for b in BODIES:
+        if not any(m["body"] == b for m in directory):
+            continue
+        bs = series([body_pub[i].get(b) for i in range(n)])
+        bs["lfl_index"] = _null_below(lfl_series[f"body:{b}"], bs["priced"], mg)
+        body_series[b] = bs
     models_series: dict[str, dict[str, Any]] = {}
     for m in directory:
         ms = series([model_pub[i].get(m["name"]) for i in range(n)])
@@ -115,7 +124,8 @@ def write_public(*, settings: Settings, rules: Rules, entries: list[dict[str, An
                   lowest_version_special=_null_below(model_low_series[m["name"]], ms["priced"], mg),
                   slider_counts=_slider_series(sliders, {m["name"]}, ms["offers"], mg))
         models_series[m["slug"]] = ms
-    out("dashboard/trends.json", {"dates": dates, "totals": totals, "segments": segments, "models": models_series})
+    out("dashboard/trends.json", {"dates": dates, "totals": totals, "segments": segments,
+                                  "bodies": body_series, "models": models_series})
 
     # ---- configuration rows -----------------------------------------------------------------------------------
     cur_summ = cfg_summ[-1] if cfg_summ else {}
@@ -168,7 +178,8 @@ def write_public(*, settings: Settings, rules: Rules, entries: list[dict[str, An
         for g in groups:
             es = series([engine_pub[i].get(m["name"], {}).get(g) for i in range(n)])
             engines[g] = {"slot": m["engine_slots"].get(g, 0),
-                          **{k: es[k] for k in ("offers", "priced", "special_min", "special_median")}}
+                          **{k: es[k] for k in ("offers", "priced", "special_min", "special_median")},
+                          "lfl_index": _null_below(engine_lfl_series[(m["name"], g)], es["priced"], mg)}
         configs = []
         for ck in sorted(published_ever, key=lambda k: cfg_info[k]["label"]):
             if cfg_info[ck]["model"] != m["name"]:
@@ -183,7 +194,7 @@ def write_public(*, settings: Settings, rules: Rules, entries: list[dict[str, An
             configs.append({**cfg_info[ck], "current": config_row(ck) if ck in cur_summ else None,
                             "history": hist})
         out(f"models/{slug}.json", {
-            "model": {k: m[k] for k in ("name", "slug", "segment", "order", "status", "first_seen", "last_seen",
+            "model": {k: m[k] for k in ("name", "slug", "segment", "body", "order", "status", "first_seen", "last_seen",
                                         "retired_on", "empty_runs", "engine_groups", "engine_slots",
                                         "possible_rename_of")},
             "dates": dates, "timeline": models_series[slug], "engines": engines, "configurations": configs})
@@ -215,8 +226,8 @@ def write_public(*, settings: Settings, rules: Rules, entries: list[dict[str, An
         top = sorted((k for k in PROMO_KEYS if pc[k] and pc[k][-1]), key=lambda k: (-(pc[k][-1] or 0),
                                                                                    PROMO_KEYS.index(k)))[:3]
         tiles.append({
-            "slug": m["slug"], "name": m["name"], "segment": m["segment"], "status": m["status"],
-            "order": m["order"], "offers": offers[-1] if offers else 0,
+            "slug": m["slug"], "name": m["name"], "segment": m["segment"], "body": m["body"],
+            "status": m["status"], "order": m["order"], "offers": offers[-1] if offers else 0,
             "delta": (offers[-1] - offers[-2]) if len(offers) > 1 else None,
             "priced": ms["priced"][-1] if offers else 0,
             "special_min": ms["special_min"][-1] if offers else None,
@@ -289,9 +300,9 @@ def write_public(*, settings: Settings, rules: Rules, entries: list[dict[str, An
         {k: e.get(k) for k in ("date", "status", "offers", "models", "configurations", "rules_version",
                                "bundle_hash")}
         for e in entries], pretty=True)
-    out("meta/models.json", [{k: m[k] for k in ("name", "slug", "segment", "order", "status", "first_seen",
-                                                "last_seen", "retired_on", "engine_groups")} for m in directory],
-        pretty=True)
+    out("meta/models.json", [{k: m[k] for k in ("name", "slug", "segment", "body", "order", "status",
+                                                "first_seen", "last_seen", "retired_on",
+                                                "engine_groups")} for m in directory], pretty=True)
 
     # remove files of earlier runs that are no longer part of the public tree
     keep = set(written) | {"manifest.json"}

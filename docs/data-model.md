@@ -15,7 +15,7 @@ Code: `collector/collector/normalise.py` (offers), `collector/collector/pipeline
 | Offer | `offer_id` = `<date>/<n>` | The redacted, normalised item plus derived fields | Private only |
 | Configuration | `config_key` | Label, model slug, engine group, plan code, per-snapshot statistics, score summary | Public on a date when it has at least 3 priced offers; private otherwise |
 | Version | `version_key` | Identical offers (`identical` count) | Private only |
-| Model | `slug` | Name, segment, order, status, lifecycle dates, engine groups, per-snapshot statistics | Public |
+| Model | `slug` | Name, segment, body type, order, status, lifecycle dates, engine groups, per-snapshot statistics | Public |
 | Dealer | `dealer_nr` | Name and city; no phone | Private only |
 | Rule set | `valid_from` | Promo, plan and scoring rules applied from that date | Public `rules/` |
 
@@ -190,7 +190,7 @@ Rows hold only scored offers (special and catalog price present), ordered by sco
 
 | File | Shape |
 |---|---|
-| `meta/models.json` | List of model entries in display order: `name`, `slug`, `segment`, `order`, `status`, `first_seen`, `last_seen`, `retired_on`, `empty_runs`, `engine_groups`, `possible_rename_of`, `code_prefixes`, `cars_now`, `engine_slots` |
+| `meta/models.json` | List of model entries in display order: `name`, `slug`, `segment`, `body`, `order`, `status`, `first_seen`, `last_seen`, `retired_on`, `empty_runs`, `engine_groups`, `possible_rename_of`, `code_prefixes`, `cars_now`, `engine_slots` |
 | `meta/dealers.json` | `{dealer_nr: {nr, name, city, first_seen, last_seen}}`, every dealer ever seen in any snapshot (including `suspect`); nothing is deleted; no phone |
 | `meta/bundles.json` | `[{hash, first_seen}]` from the snapshot index; the bundle itself is never stored |
 
@@ -211,7 +211,7 @@ data/
   manifest.json                   latest snapshot date and file hashes
   snapshots/index.json            ok runs with counts; suspect runs with date and status only
   dashboard/latest.json           everything the Overview needs
-  dashboard/trends.json           totals, segments and models per snapshot
+  dashboard/trends.json           totals, segments, bodies and models per snapshot
   dashboard/changes/<date>.json   configuration and model changes against the previous ok run
   dashboard/deals.json            every published configuration with its score summary and hot fields; rankings
   models/<slug>.json              per model: timeline, engine-group series, configurations with their history
@@ -245,10 +245,13 @@ Every statistic object carries `offers` and `priced` next to its figures (rates:
 {"dates": ["2026-10-13"],
  "totals":   {"<series>": [], "config_drops": []},
  "segments": {"A": {"<series>": []}, "Q": {}, "S/RS": {}, "e-tron": {}},
+ "bodies": {"SUV": {"<series>": [], "lfl_index": []}},
  "models":   {"<slug>": {"<series>": [], "lowest_version_special": []}}}
 ```
 
 Every array is aligned with `dates`. The series keys are `offers`, `priced`, `special_min`, `special_median`, `special_max`, `discount_pct_median`, `rates` (`{plan_code: {priced, rate_min, rate_median}}`), `promo_counts` (`{bo, fe, l101, pu, be, p15}`), `slider_counts` (`{bo, fe, l101, pu, be, pks}`), `net_added`, `net_removed` and `lfl_index`. Definitions are in `docs/analytics.md`.
+
+`bodies` is keyed by body type in the order `Sportback`, `Limousine`, `Avant`, `allroad / allstreet`, `SUV`, `SUV Sportback`, `GT`, `Other`, and holds only the bodies with at least one model in the directory. Its series are `offers`, `priced`, `special_min`, `special_median`, `special_max`, `discount_pct_median`, `rates`, `promo_counts` and `lfl_index` (no net movement or slider counts).
 
 ### dashboard/latest.json
 
@@ -258,7 +261,7 @@ The only file the Overview needs (spec 5.3, 7.1).
 |---|---|
 | `run` | `date`, `status` (of the newest snapshot), `data_date` (newest `ok` date), `next_run`, `rules_version`, `bundle_hash`, `duration_s`, `snapshots_ok`, `collector_version`, `stale_after_days` |
 | `kpis` | `offers` and `models` (`{value, delta, spark}`), `discount_pct_median` (`{discount_pct_median, priced}`), `rate_min` (`{rate_min, plan_code, model, priced}`, the lowest published rate of any model and plan), `config_drops` (`{value, first_run}`) |
-| `models` | One tile per model in display order: `slug`, `name`, `segment`, `status`, `order`, `offers`, `delta`, `priced`, `special_min`, `spark` (`{special_median, priced}`, last 12 snapshots), `promos` (up to 3 badge keys), `engine_groups`, `first_seen`, `retired_on` |
+| `models` | One tile per model in display order: `slug`, `name`, `segment`, `body`, `status`, `order`, `offers`, `delta`, `priced`, `special_min`, `spark` (`{special_median, priced}`, last 12 snapshots), `promos` (up to 3 badge keys), `engine_groups`, `first_seen`, `retired_on` |
 | `hot_configs` | Up to 24 configurations in hot-score order: `config_key`, `label`, `model`, `slug`, `segment`, `engine`, `engine_group`, `code`, `model_year`, `plan_code`, `offers`, `priced`, `special_median`, `start_price`, `drop`, `drop_pct`, `score_best`, `hot_score`, `flags`, `reasons`, `promo_counts`, `points` (`[{date, special_median, priced}]`) |
 | `hot_count`, `hot_window` | Number of hot configurations; `[start, end]` dates of the window |
 | `changes` | `date`, `previous`, `summary`, `models_new`, `models_retired`, `models_returned` of the newest changes file |
@@ -281,12 +284,12 @@ A configuration row holds `config_key`, `label`, `model`, `slug`, `segment`, `en
 
 ```json
 {
-  "model": {"name": "...", "slug": "...", "segment": "Q", "order": 1, "status": "active",
+  "model": {"name": "...", "slug": "...", "segment": "Q", "body": "SUV", "order": 1, "status": "active",
             "first_seen": "...", "last_seen": "...", "retired_on": null, "empty_runs": 0,
             "engine_groups": ["TFSI"], "engine_slots": {"TFSI": 1}, "possible_rename_of": null},
   "dates": ["2026-10-13"],
   "timeline": {"<series>": [], "lowest_version_special": []},
-  "engines": {"<engine_group>": {"slot": 1, "offers": [], "priced": [], "special_min": [], "special_median": []}},
+  "engines": {"<engine_group>": {"slot": 1, "offers": [], "priced": [], "special_min": [], "special_median": [], "lfl_index": []}},
   "configurations": [{"config_key": "...", "label": "...", "...": "...", "current": {"...": "configuration row"},
                       "history": {"offers": [], "priced": [], "special_min": [], "special_median": [],
                                   "special_max": []}}]
@@ -301,7 +304,7 @@ One file per `ok` snapshot. Keys: `date`, `previous`, `configs_new`, `configs_go
 
 ### meta/models.json (public)
 
-List of model entries in display order: `name`, `slug`, `segment`, `order`, `status`, `first_seen`, `last_seen`, `retired_on`, `engine_groups`.
+List of model entries in display order: `name`, `slug`, `segment`, `body`, `order`, `status`, `first_seen`, `last_seen`, `retired_on`, `engine_groups`.
 
 ## Minimum group size and publication rules (spec 5.5)
 

@@ -65,6 +65,7 @@
           "slug",
           "name",
           "segment",
+          "body",
           "status",
           "offers",
           "priced",

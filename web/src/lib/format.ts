@@ -6,6 +6,10 @@ const pct1 = new Intl.NumberFormat('pl-PL', { style: 'percent', minimumFractionD
 const dateFmt = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Warsaw' });
 const dayMonth = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short', timeZone: 'Europe/Warsaw' });
 
+const dec2 = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const monthFmt = new Intl.DateTimeFormat('pl-PL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const weekdayFmt = new Intl.DateTimeFormat('pl-PL', { weekday: 'narrow', timeZone: 'UTC' });
+
 const DASH = '–';
 
 export function fmtInt(n: number | null | undefined): string {
@@ -22,6 +26,21 @@ export function fmtPct(n: number | null | undefined): string {
 
 export function fmtDec(n: number | null | undefined): string {
   return n == null ? DASH : dec1.format(n);
+}
+
+/** Like-for-like index with two decimals, as stored, so runs marked apart do not read the same. */
+export function fmtIndex(n: number | null | undefined): string {
+  return n == null ? DASH : dec2.format(n);
+}
+
+/** 'YYYY-MM' -> "październik 2026" */
+export function fmtMonth(month: string): string {
+  return monthFmt.format(new Date(`${month}-01T12:00:00Z`));
+}
+
+/** Narrow weekday letter; 0 is Monday (5 January 2026 was one). */
+export function fmtWeekday(i: number): string {
+  return weekdayFmt.format(new Date(Date.UTC(2026, 0, 5 + i, 12)));
 }
 
 export function signed(n: number, fmt: (x: number) => string): string {

@@ -87,7 +87,7 @@ Comparing many models at once uses emphasis: the chosen model in slot 1, the oth
 - Status colours are only for status (freshness, run state, price direction with an arrow icon and a label), never for a series.
 - Colour follows the entity.
 
-Charts live in `web/src/charts/`: `TrendChart`, `RangeChart`, `PromoMixChart`, `Sparkline`, all on the shared `EChart` wrapper and `theme.ts`.
+Charts live in `web/src/charts/`: `TrendChart`, `RangeChart`, `PromoMixChart`, `Sparkline`, all on the shared `EChart` wrapper and `theme.ts`. The year calendar of When to buy is plain HTML (`web/src/components/YearCalendar.tsx`): run days are buttons, lowest price is a triangle and highest availability a ring.
 
 ### Deviation: PromoMixChart uses grouped bars
 

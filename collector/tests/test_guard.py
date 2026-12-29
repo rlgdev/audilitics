@@ -62,6 +62,8 @@ def first_config(obj: Any) -> dict[str, Any]:
     ("badge counts below 3 offers", "dashboard/deals.json", lambda o: first_config(o).update(offers=2),
      "fewer than 3 offers"),
     ("series below 3", "dashboard/trends.json", lambda o: o["totals"]["priced"].__setitem__(-1, 1), "fewer than 3"),
+    ("body series below 3", "dashboard/trends.json", lambda o: o["bodies"]["SUV"]["priced"].__setitem__(-1, 2),
+     "bodies.SUV"),
 ])
 def test_fails_on_seeded_violation(tree: Path, name: str, rel: str, mutate: Callable[[Any], None],
                                    expect: str) -> None:

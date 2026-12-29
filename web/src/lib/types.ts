@@ -12,7 +12,7 @@ export interface ModelTile {
   slug: string; name: string; segment: Segment; status: 'active' | 'retired'; order: number; offers: number;
   delta: number | null; priced: number; special_min: number | null;
   spark: { special_median: Series; priced: number[] }; promos: PromoKey[]; engine_groups: string[];
-  first_seen: string; retired_on: string | null;
+  first_seen: string; retired_on: string | null; body?: string;
 }
 
 export interface PricePoint { date: string; special_median: number; priced: number }
@@ -87,14 +87,16 @@ export interface SeriesSet {
   net_added?: Series; net_removed?: Series; lfl_index?: Series; lowest_version_special?: Series;
   slider_counts?: Record<string, Series>; config_drops?: Series;
 }
-export interface Trends { dates: string[]; totals: SeriesSet; segments: Record<Segment, SeriesSet>; models: Record<string, SeriesSet> }
+export const BODY_ORDER = ['Sportback', 'Limousine', 'Avant', 'allroad / allstreet', 'SUV', 'SUV Sportback', 'GT', 'Other'];
+// `bodies`, engine `lfl_index` and tile `body` are optional: data written before release 1.2 lacks them.
+export interface Trends { dates: string[]; totals: SeriesSet; segments: Record<Segment, SeriesSet>; models: Record<string, SeriesSet>; bodies?: Record<string, SeriesSet> }
 
 export interface ConfigHistory { offers: Series; priced: Series; special_min: Series; special_median: Series; special_max: Series }
 export interface ModelFile {
   model: { name: string; slug: string; segment: Segment; order: number; status: 'active' | 'retired'; first_seen: string; last_seen: string | null; retired_on: string | null; empty_runs: number; engine_groups: string[]; engine_slots: Record<string, number>; possible_rename_of: string | null };
   dates: string[];
   timeline: SeriesSet;
-  engines: Record<string, { slot: number; offers: number[]; priced: number[]; special_min: Series; special_median: Series }>;
+  engines: Record<string, { slot: number; offers: number[]; priced: number[]; special_min: Series; special_median: Series; lfl_index?: Series }>;
   configurations: (ConfigInfo & { current: ConfigRow | null; history: ConfigHistory })[];
 }
 

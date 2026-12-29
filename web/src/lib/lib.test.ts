@@ -66,9 +66,9 @@ describe('filters and URL state', () => {
 });
 
 describe('edition routing', () => {
-  it('the public build has five routes and no private ones', async () => {
+  it('the public build has six routes and no private ones', async () => {
     const { ROUTES } = await import('../app/routes');
-    expect(ROUTES.map((r) => r.path)).toEqual(['/', '/model/:slug', '/deals', '/changes', '/about']);
+    expect(ROUTES.map((r) => r.path)).toEqual(['/', '/model/:slug', '/deals', '/when-to-buy', '/changes', '/about']);
   }, 30_000);
   it('the public build reads the public tree from <base>/data/', async () => {
     const { dataUrl } = await import('./data');

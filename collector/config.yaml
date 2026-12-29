@@ -1,5 +1,5 @@
 # Collector configuration (spec 4.5).
-version: 1.1.1
+version: 1.2.0
 base_url: https://gotowedoodbioru.audi.pl
 public_repo: rlgdev/audilitics
 page_size: 20000

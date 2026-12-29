@@ -11,7 +11,7 @@ Offers without a special price stay in counts but are left out of price statisti
 
 ## Statistics and trends (spec 6.1)
 
-`stats()` computes one statistic object per group of offers. Groups: totals, the four segments (A, Q, S/RS, e-tron), each model, each engine group of a model, and each configuration. The public files carry one value per `ok` snapshot in arrays aligned with `dates`: `dashboard/trends.json` (totals, segments, models) and `models/<slug>.json` (`timeline` and `engines`).
+`stats()` computes one statistic object per group of offers. Groups: totals, the four segments (A, Q, S/RS, e-tron), each body type, each model, each engine group of a model, and each configuration. The public files carry one value per `ok` snapshot in arrays aligned with `dates`: `dashboard/trends.json` (totals, segments, bodies, models) and `models/<slug>.json` (`timeline` and `engines`).
 
 | Measure | Definition per snapshot |
 |---|---|
@@ -33,7 +33,9 @@ The Overview KPIs in `latest.json` are totals: offers with delta and a 12-point 
 
 ### Like-for-like index
 
-For each pair of consecutive `ok` snapshots, `lfl_step()` takes every configuration of the group with at least 3 priced offers in both and computes the median of `special_median_t / special_median_t-1`. The index starts at 100 on the first `ok` snapshot and is multiplied by that median at each step. A step with no matched configuration keeps the index flat. Values are rounded to 2 decimals after chaining. The index exists for totals, each segment and each model; it shows price moves without mix effects.
+For each pair of consecutive `ok` snapshots, `lfl_step()` takes every configuration of the group with at least 3 priced offers in both and computes the median of `special_median_t / special_median_t-1`. The index starts at 100 on the first `ok` snapshot and is multiplied by that median at each step. A step with no matched configuration keeps the index flat. Values are rounded to 2 decimals after chaining. The index exists for totals, each segment, each body type, each model and each engine group of a model (`engines[g]` of `models/<slug>.json`, over the configurations whose `engine_group`, or `(none)`, is that group); it shows price moves without mix effects. Like the others it is null where the group has fewer than 3 priced offers.
+
+Body type (spec 4.6): the feed has no body field, so `body_of()` in `lifecycle.py` derives it from the model name, first match wins: `e-tron GT` is `GT`; `allroad` or `allstreet` is `allroad / allstreet`; `Avant`; `Limousine`; a Q model (`Q3`, `SQ5`, `RS Q8`) is `SUV Sportback` if the name has `Sportback`, else `SUV`; `Sportback`; `A8` or `S8` is `Limousine`; anything else is `Other`. `body` in `rules/models.yaml` overrides it per model.
 
 ### Net stock movement
 

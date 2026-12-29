@@ -1,7 +1,17 @@
 Covers: user-visible changes per release and the rules versions in force (spec 9, 16).
-Last verified against the code: 2026-10-22.
+Last verified against the code: 2026-12-29.
 
 # Changelog
+
+## 1.2.0 — 2026-12-29
+
+When to buy (spec rev 40, spec 7.7).
+
+- New page `#/when-to-buy`: a year calendar that marks the runs with the lowest price and the highest availability, for all vehicles, one model with an optional engine group, or one body type. The choice lives in the URL.
+- Price is ranked by the like-for-like index by default, because a pooled median moves with the stock mix; the median and the lowest special price can be chosen instead. Every tied run is marked, and nothing is marked when all runs are equal.
+- The page states how many runs it rests on and, below a year of history, that it shows no yearly pattern yet.
+- Public data: `bodies` in `dashboard/trends.json`, `lfl_index` per engine group in `models/<slug>.json`, `body` per model. Body types come from the model name, because the feed has none; `rules/models.yaml` can override them (spec 4.6).
+- Rules versions unchanged: promo:v1/plans:v1/scoring:v1.
 
 ## 1.1.1 — 2026-12-29
 

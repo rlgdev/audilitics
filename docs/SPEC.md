@@ -1,8 +1,8 @@
-> Exported from the Claude Doc "Audilitics — Specification" (doc rev 65, 2026-10-13; spec rev 38, public trends edition), with rev 39 (2026-10-22, weekly cadence) applied to this export. Source of truth for scope.
+> Exported from the Claude Doc "Audilitics — Specification" (doc rev 65, 2026-10-13; spec rev 38, public trends edition), with rev 39 (2026-10-22, weekly cadence) and rev 40 (2026-12-29, When to buy) applied to this export. Source of truth for scope.
 
 # Audilitics — Specification
 
-2026-10-22 · @Roman · rev 39
+2026-12-29 · @Roman · rev 40
 
 Audilitics is a public GitHub Pages dashboard of price trends in the Audi “gotowe do odbioru” stock, fed every week by an automated collector. The public site shows aggregates only: trends, model statistics and deal scores per configuration. Offer-level tables stay in a private repository and are viewed locally. No VIN, dealer stock number, offer link or phone number is collected, and nothing links to individual offers. This document is the hand-off for implementation; no code is included. Release 1.0 is already built; section 16 lists what changes for release 1.1.
 
@@ -47,7 +47,7 @@ In scope (release 1.1)
 - Keep every redacted snapshot in the private repository; discover new models, engine groups and dealers from the feed and retire models that leave the stock.
 - Public: trends per model, segment and engine group (count, min / median / max special price, discount %, rate, promo mix, net stock movement, like-for-like price index); configuration tables; configuration-level deal scores and rankings; hot deals of the last month (by configuration) on the main screen; changes between consecutive runs at configuration and model level.
 - Private, viewed locally: offer tables with the per-offer deal score, the Car page (one offer on one date), dealer statistics, the Excel workbook and CSV of each run.
-- Public dashboard pages: Overview, Model, Best deals, Changes, About. The private build adds Offers, Dealers and Car (section 7).
+- Public dashboard pages: Overview, Model, Best deals, When to buy, Changes, About. The private build adds Offers, Dealers and Car (section 7).
 - Exports: CSV of any table view in the browser (aggregates in the public build, offers in the private build); an Excel workbook per run in the private repository.
 - Run report and automatic GitHub issue in the private repository when a run fails, is blocked or fails the publication guard.
 
@@ -253,7 +253,9 @@ The set of models is read from the feed on every run, never from a hand-written 
 | Return | A retired model appears again | Status `active` again, `empty_runs` reset, keeps its slug and history |
 | Renamed model on the site | A new name whose cars carry the model-code prefix (first three characters of `kod_modelowy`) of a retired or empty model | Added as a new model and flagged `possible_rename_of` in the report; a maintainer may merge the two in `rules/models.yaml` |
 
-Segment from the name: S / RS when the name starts with `Audi RS`, or with `Audi S` followed by a digit or `Q`; e-tron when it contains `e-tron`; Q when it starts with `Audi Q`; otherwise A. `rules/models.yaml` can override segment, order, slug and status for any model; overrides win over discovery.
+Segment from the name: S / RS when the name starts with `Audi RS`, or with `Audi S` followed by a digit or `Q`; e-tron when it contains `e-tron`; Q when it starts with `Audi Q`; otherwise A. `rules/models.yaml` can override segment, body, order, slug and status for any model; overrides win over discovery.
+
+Body type from the name, because the feed has none: GT for e-tron GT models; allroad / allstreet; Avant; Limousine (and A8, S8); SUV Sportback for a Q model with `Sportback`, SUV for the other Q models; Sportback; otherwise Other. An override outside this list fails the run.
 
 The retirement threshold (`empty_runs: 3`) lives in `collector/config.yaml`. A model retired by mistake is reactivated by the next run that lists cars for it, so the rule is safe to leave automatic.
 
@@ -363,7 +365,7 @@ All figures below are computed in the collector from `ok` snapshots: configurati
 | `lfl_index` | Like-for-like price index over matched configurations: median of `special_median_t / special_median_t-1` over configurations with at least 3 priced offers in both snapshots, chained from the first snapshot = 100; a step with no matched configuration keeps the index flat |
 | `lowest_version_special` | Lowest `special_min` of the model across all `ok` snapshots so far; models only |
 
-Engine-group series in `models/<slug>.json` carry `count`, `priced`, `special_min` and `special_median` under the same rules. The Overview also carries totals over all models: `count`, `special_median`, `discount_pct_median`, `rate_min` (with its model and plan), `promo_counts`, and the number of configurations whose median price fell.
+Engine-group series in `models/<slug>.json` carry `count`, `priced`, `special_min`, `special_median` and `lfl_index` under the same rules. `trends.json` also carries one series per body type (`bodies`, 4.6). The Overview also carries totals over all models: `count`, `special_median`, `discount_pct_median`, `rate_min` (with its model and plan), `promo_counts`, and the number of configurations whose median price fell.
 
 ### 6.2 Changes between consecutive snapshots (`dashboard/changes/<date>.json`)
 
@@ -428,7 +430,7 @@ With a single snapshot nothing qualifies and the panel shows its empty state.
 
 ## 7. Dashboard
 
-One app, two builds. The public build (`EDITION=public`) has five routes and reads only the public tree; the private build (`EDITION=private`) adds three routes for offers and dealers and runs only on the owner’s machine. One filter row scopes everything below it, and every view is addressable by URL. The Overview is the hero: a board of all 53 models with a price sparkline each, in the order the site lists them.
+One app, two builds. The public build (`EDITION=public`) has six routes and reads only the public tree; the private build (`EDITION=private`) adds three routes for offers and dealers and runs only on the owner’s machine. One filter row scopes everything below it, and every view is addressable by URL. The Overview is the hero: a board of all 53 models with a price sparkline each, in the order the site lists them.
 
 ### 7.1 Routes
 
@@ -437,6 +439,7 @@ One app, two builds. The public build (`EDITION=public`) has five routes and rea
 | `#/` Overview | both | Stock at a glance and what moved | `latest.json`, `trends.json` | Freshness line (snapshot date, next run, status); KPI row: offers in stock with delta vs previous run, models, median discount %, lowest rate (with model and plan), configurations with a price drop; “Hot deals of the last month” panel of up to 8 configuration cards right under the KPI row (7.6); two small trend charts (offers over time; median special price over time); the model board: one tile per active model with count, delta, lowest special price, median-price sparkline, promo chips; “What changed this run” panel (net additions and removals, configurations with price drops, new and retired models) with links to Changes |
 | `#/model/:slug` Model | both | One model over time and its configurations now | `models/<slug>.json` | Header with count, price range, rate range, engine groups; trend chart: median special price line with min–max band per snapshot, like-for-like index as a second small chart; engine small multiples (one line per engine group, legend + direct labels); promo mix bars per snapshot; configuration table (7.3) with a drawer per configuration. The private build adds an Offers tab with the offer table |
 | `#/deals` Best deals | both | Ranked configurations | `deals.json` | Ranked configuration table with best and median score, breakdown popover of the median components, flags, promo chips with counts; toggle “top 3 per model”; segment tabs; `hot=1` filter |
+| `#/when-to-buy` When to buy | both | Which runs had the lowest price and the highest availability | `latest.json`, `trends.json`, `models/<slug>.json` for a chosen model | Choice of all vehicles, one model (optionally one engine group) or one body type; summary cards; year calendar with the marked runs (7.7) |
 | `#/changes` Changes | both | What changed between a run and the run before | `changes/<date>.json` | Run picker (default: latest); summary tiles; tabs: new configurations, gone configurations, price drops, price rises, stock by model, promo changes |
 | `#/about` About | both | Methodology and data notes | `latest.json`, static text | Plan assumptions (6.4), promo definitions (3.4), score definition (6.3), what is not collected and the minimum group size (3.5, 5.5), rules version, last run summary; the source named as plain text without a link; notice that the figures are aggregates of offers published on the source site, not offers within the meaning of the Civil Code, and that the project is not affiliated with Audi or Volkswagen Group Polska |
 | `#/offers` Offers | private | Ranked offers | `private/deals.json` | Offer table (7.3) with score, breakdown popover, flags, promo chips; segment tabs; `hot=1` lists the offers of hot configurations |
@@ -445,7 +448,7 @@ One app, two builds. The public build (`EDITION=public`) has five routes and rea
 
 The public build contains no route, fetch or component for the private files; `#/offers`, `#/dealers` and `#/car/...` show the not-found state there.
 
-### 7.2 Filter row (all pages except Car and About)
+### 7.2 Filter row (all pages except When to buy, Car and About)
 
 | Control | Options | Default |
 |---|---|---|
@@ -507,6 +510,14 @@ Retired models (4.6) are hidden from the model board and the model filter by def
 - Filters: the segment, model, engine-group and promo filters of 7.2 apply to the panel; the period filter does not (the window is fixed by 6.5).
 - Empty state: “Hot deals appear after the second collection run.”, or “No hot deals match these filters. Clear filters” when filters hide them all.
 - Card motion: none on load; a card lifts only on hover and focus.
+
+### 7.7 When to buy
+
+- Choice, in the query string: all vehicles, one model with an optional engine group, or one body type (4.6); price measure; period (the last 12 months by default, or a calendar year).
+- Price measure: the like-for-like index by default, because a pooled median moves with the stock mix; median or lowest special price on request.
+- Lowest price: every run in the period equal to the minimum of the measure. Highest availability: every run equal to the maximum offer count. All ties are marked; with fewer than two usable runs, or when all are equal, nothing is marked and the page says why.
+- Calendar: twelve month blocks, weeks from Monday; each run day is a button; the two marks differ in shape as well as colour; months without a run read “No data”; a table view holds the same figures.
+- The page always states the number of runs and their dates and, while the history is shorter than a year, that it shows no yearly pattern. It gives no forecast and no advice.
 
 ## 8. Visual design system
 
@@ -793,6 +804,8 @@ Decided in rev 38 (13 Oct 2026, by the owner; ADR-0009):
 - Legal basis: the text-and-data-mining exception for databases for collection; no offer-level publication, which keeps within §8.2–8.3 of the audi.pl Regulamin (section 11, Legal). Written consent from Volkswagen Group Polska is not needed for this scope; ask for it before anything is ever published at offer level.
 - User-Agent contact: the public repository URL; no personal e-mail. Automation issues go to the owner through the private repository.
 - Dealer phone numbers: not collected.
+
+Added in rev 40 (29 Dec 2026, at the owner’s request): the When to buy page (7.7), body types (4.6), body and engine-group like-for-like series (6.1).
 
 Decided in rev 39 (22 Oct 2026, by the owner):
 
