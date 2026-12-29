@@ -11,8 +11,9 @@ from typing import Any
 import pytest
 
 from collector.config import Settings, load_settings
+from collector.indexes import next_run
 from collector.io import read_json, read_json_gz
-from collector.pipeline import process_raw, rebuild_all
+from collector.pipeline import guard_skip, process_raw, rebuild_all
 
 from .sim import ROOT, make_item, simulate
 
@@ -217,3 +218,15 @@ def test_synthetic_expected_output(three: Settings) -> None:
     assert {k: s[k] for k in exp["changes_latest"]} == exp["changes_latest"]
     published = [len(read_json(three.public_dir / "dashboard" / "deals.json")["configs"])]
     assert published == [exp["runs"][-1]["public_configurations"]]
+
+
+def test_next_run_is_the_following_monday() -> None:
+    assert next_run("2026-12-29", 6) == "2027-01-04"
+    assert next_run("2027-01-04", 6) == "2027-01-11"
+
+
+def test_weekly_skip_guard(settings: Settings, synthetic: list[dict[str, Any]]) -> None:
+    process_raw(settings, synthetic[0])  # snapshot of 2026-09-15
+    assert guard_skip(settings, "2026-09-23") is None
+    assert guard_skip(settings, "2026-09-21") is None
+    assert guard_skip(settings, "2026-09-20") == "2026-09-15"

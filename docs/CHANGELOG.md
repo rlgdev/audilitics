@@ -3,7 +3,7 @@ Last verified against the code: 2026-10-22.
 
 # Changelog
 
-## 1.1.1 — 2026-10-22
+## 1.1.1 — 2026-12-29
 
 Weekly cadence (spec rev 39, spec 4.1).
 
