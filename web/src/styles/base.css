@@ -202,8 +202,12 @@ footer.foot { margin-top: var(--s5); padding-top: var(--s2); border-top: 1px sol
 .cal-day { display: grid; align-content: start; justify-items: center; min-height: 36px; padding: 2px 0; color: var(--ink-2); border: 1px solid transparent; border-radius: 4px; font-variant-numeric: tabular-nums; }
 button.cal-day { font-size: 12px; line-height: inherit; background: var(--surface); border-color: var(--axis); color: var(--ink); font-weight: 600; cursor: pointer; }
 button.cal-day[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
-.cal-marks { display: flex; gap: 1px; min-height: 10px; }
-.cal-marks .mark { width: 9px; height: 9px; }
+button.cal-day.marked { border-color: var(--ink); }
+.empty-month .cal-day { min-height: 22px; }
+.mark-low { color: var(--good); }
+.mark-high { color: var(--accent); }
+.cal-marks { display: flex; gap: 2px; min-height: 12px; }
+.cal-marks .mark { width: 11px; height: 11px; }
 .cal-legend { list-style: none; margin: 0; padding: 0; }
 .cal-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .cal-key { width: 14px; height: 14px; border: 1px solid var(--axis); border-radius: 4px; }

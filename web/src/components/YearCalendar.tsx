@@ -45,7 +45,7 @@ export function YearCalendar({ months, runs, resetKey }: { months: string[]; run
           const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
           const empty = !runs.some((r) => r.date.startsWith(month));
           return (
-            <div key={month} className="card cal-month">
+            <div key={month} className={`card cal-month${empty ? ' empty-month' : ''}`}>
               <h3>{fmtMonth(month)}</h3>
               <p className="xs ink2 cal-note">{empty ? 'No data' : ''}</p>
               <div className="cal-grid">
@@ -56,7 +56,7 @@ export function YearCalendar({ months, runs, resetKey }: { months: string[]; run
                   const run = byDate.get(date);
                   if (!run) return <span key={date} className="cal-day" aria-hidden="true">{i + 1}</span>;
                   return (
-                    <button key={date} type="button" className="cal-day run" data-date={date} aria-label={figures(run)} aria-pressed={selected === date} onClick={() => setSelected(date)}>
+                    <button key={date} type="button" className={`cal-day run${run.isLow || run.isHigh ? ' marked' : ''}`} data-date={date} aria-label={figures(run)} aria-pressed={selected === date} onClick={() => setSelected(date)}>
                       <span>{i + 1}</span>
                       <span className="cal-marks">
                         {run.isLow && <MarkIcon kind="low" />}

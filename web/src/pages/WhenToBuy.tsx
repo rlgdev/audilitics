@@ -41,9 +41,9 @@ function Cards({ a }: { a: Analysis }) {
     <section className="grid-3" aria-label="Summary">
       {card('Lowest price', 'low', a.price, a.price.status === 'ok' ? '' : REASON.price[a.price.status], () => (
         <>
-          <p className="value">{fmt(a.price.value)}</p>
+          <p className="value">{a.measure === 'index' ? 'Index ' : ''}{fmt(a.price.value)}</p>
           <p>{dateList(a.price.dates)}</p>
-          <p className="sub">{MEASURE_NAME[a.measure]}. On {fmtDate(low?.date)}: median {fmtPLN(low?.median)}, lowest {fmtPLN(low?.lowest)}.</p>
+          <p className="sub">By {MEASURE_NAME[a.measure]}. On {fmtDate(low?.date)}: median {fmtPLN(low?.median)}, lowest {fmtPLN(low?.lowest)}.</p>
         </>
       ))}
       {card('Highest availability', 'high', a.availability, a.availability.status === 'ok' ? '' : REASON.availability[a.availability.status], () => (
