@@ -7,5 +7,59 @@
     "configurations": 194,
     "rules_version": "promo:v1/plans:v1/scoring:v1",
     "bundle_hash": "20ab651335fb4daeebc8"
+  },
+  {
+    "date": "2026-10-22",
+    "status": "ok",
+    "offers": 5065,
+    "models": 52,
+    "configurations": 188,
+    "rules_version": "promo:v1/plans:v1/scoring:v1",
+    "bundle_hash": "b1d19b7fc16c6c248374"
+  },
+  {
+    "date": "2026-10-29",
+    "status": "ok",
+    "offers": 5065,
+    "models": 52,
+    "configurations": 188,
+    "rules_version": "promo:v1/plans:v1/scoring:v1",
+    "bundle_hash": "5bb06d4046337538ac6e"
+  },
+  {
+    "date": "2026-11-16",
+    "status": "ok",
+    "offers": 5088,
+    "models": 51,
+    "configurations": 186,
+    "rules_version": "promo:v1/plans:v1/scoring:v1",
+    "bundle_hash": "92696d6e1f79a54f84e5"
+  },
+  {
+    "date": "2026-11-22",
+    "status": "ok",
+    "offers": 5088,
+    "models": 51,
+    "configurations": 186,
+    "rules_version": "promo:v1/plans:v1/scoring:v1",
+    "bundle_hash": "79f82ff6e4a074c0322d"
+  },
+  {
+    "date": "2026-12-07",
+    "status": "ok",
+    "offers": 5150,
+    "models": 52,
+    "configurations": 207,
+    "rules_version": "promo:v1/plans:v1/scoring:v1",
+    "bundle_hash": "32d39f59fa38d142c372"
+  },
+  {
+    "date": "2026-12-21",
+    "status": "ok",
+    "offers": 5044,
+    "models": 54,
+    "configurations": 212,
+    "rules_version": "promo:v1/plans:v1/scoring:v1",
+    "bundle_hash": "34c04b89d20fb6d27460"
   }
 ]
