@@ -22,6 +22,7 @@ from collector.analytics import (
     lfl_step,
     score_offers,
     stats,
+    week_reference,
 )
 from collector.config import Settings
 from collector.diff import changes
@@ -105,13 +106,15 @@ def rebuild(settings: Settings) -> dict[str, Any]:
     for d in dealers_meta.values():
         d["city"] = dealer_city(d["name"])
 
-    directory, events = build_directory(runs, rules, int(settings.get("empty_runs_to_retire", 3)))
+    directory, events = build_directory(runs, rules, int(settings.get("empty_runs_to_retire", 3)),
+                                        int(settings.get("retire_after_days", 21)))
     slug_of = {m["name"]: m["slug"] for m in directory}
     segment_of = {m["name"]: m["segment"] for m in directory}
     body_of_model = {m["name"]: m["body"] for m in directory}
     bodies = [b for b in BODIES if b in body_of_model.values()]
     dates = [d for d, _ in snaps]
     n = len(dates)
+    week_days = int(settings.get("week_days", 6))
 
     cfg_info: dict[str, dict[str, Any]] = {}
     for _, offers in snaps:
@@ -167,7 +170,8 @@ def rebuild(settings: Settings) -> dict[str, Any]:
         cfg = by(offers, "config_key")
         cp = {ck: stats(os_, rules, mg) for ck, os_ in cfg.items()}
         cv = {ck: stats(os_, rules, 0) for ck, os_ in cfg.items()}
-        prev_median = {ck: s["special_median"] for ck, s in (cfg_pub[-1] if cfg_pub else {}).items()
+        ref = week_reference(dates, i, week_days)  # momentum looks about a week back, not one run (spec 6.3)
+        prev_median = {ck: s["special_median"] for ck, s in (cfg_pub[ref] if ref is not None else {}).items()
                        if s["priced"] >= mg and s["special_median"] is not None}
         scores = score_offers(offers, prev_median, rules)
         summ = {ck: config_summary(os_, scores, rules, mg) for ck, os_ in cfg.items() if cp[ck]["priced"] >= mg}

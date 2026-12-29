@@ -3,6 +3,16 @@ Last verified against the code: 2026-12-29.
 
 # Changelog
 
+## 1.2.2 — 2026-12-29
+
+Rules that counted runs cover about the same time again as with weekly runs (spec rev 42).
+
+- A model retires when it has had no offers for at least three runs and at least 21 days since it was last seen (`retire_after_days`), instead of after three runs, which had become about six days.
+- Momentum in the deal score compares with the newest run at least 6 days older (`week_days`), not with the run before.
+- Overview deltas compare with that same run; `latest.json` names it in `run.compared_with`.
+- Sparklines in `latest.json` hold one point per week over the last 84 days instead of the last 12 runs. Line charts, promo bars and sparklines in the dashboard show one point per week; When to buy and Changes keep every run.
+- Unchanged: the Changes files, drop streaks, flags, net added and removed, the like-for-like index, rules versions (promo:v1/plans:v1/scoring:v1) and published history.
+
 ## 1.2.1 — 2026-12-29
 
 Every-other-day cadence (spec rev 41, spec 4.1).

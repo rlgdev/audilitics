@@ -1,11 +1,12 @@
 // Configuration table columns (both builds), offer table columns (private build), ConfigDrawer and RunPicker
 // (spec 7.3, 7.4). No column links to audi.pl and no offer has an identifier column.
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { RangeChart } from '../charts/RangeChart';
 import { useLatest } from '../app/latest';
 import { badgePromos } from '../lib/filters';
 import { fmtDate, fmtDec, fmtInt, fmtPLN, fmtPct } from '../lib/format';
 import type { ConfigHistory, ConfigRow, Latest, OfferRow, PromoKey } from '../lib/types';
+import { pick, weeklyPublished } from '../lib/weekly';
 import { Flags, PromoChips, PromoCountChips, ShowData, SimpleTable } from './common';
 import type { Col } from './DataTable';
 import { ScoreBreakdown } from './tiles';
@@ -89,7 +90,14 @@ export function ConfigDrawer({ row, history, dates, onClose }: { row: ConfigRow;
       (opener.current as HTMLElement | null)?.focus?.();
     };
   }, [onClose]);
-  const idx = history ? dates.map((_, i) => i).filter((i) => history.special_median[i] != null) : [];
+  const shown = useMemo(() => {
+    const idx = history ? weeklyPublished(dates, history.special_median) : [];
+    return {
+      dates: pick(dates, idx), offers: pick(history?.offers, idx), min: pick(history?.special_min, idx),
+      median: pick(history?.special_median, idx), max: pick(history?.special_max, idx),
+      count: pick(history?.offers, idx).map((v) => v ?? 0),
+    };
+  }, [history, dates]);
   return (
     <>
       <div className="drawer-backdrop" onClick={onClose} />
@@ -107,15 +115,14 @@ export function ConfigDrawer({ row, history, dates, onClose }: { row: ConfigRow;
         </div>
         <Flags flags={row.flags} />
         <section className="chart-card">
-          <span className="chart-title">Special price at each run where it had at least {latest?.directory.min_group ?? 3} priced offers</span>
-          {history && idx.length ? (
-            <RangeChart dates={idx.map((i) => dates[i])} median={idx.map((i) => history.special_median[i])}
-              min={idx.map((i) => history.special_min[i])} max={idx.map((i) => history.special_max[i])}
-              count={idx.map((i) => history.offers[i] ?? 0)} label={`Special price of ${row.label}`} className="chart short" />
+          <span className="chart-title">Special price, one point per week, where it had at least {latest?.directory.min_group ?? 3} priced offers</span>
+          {shown.dates.length ? (
+            <RangeChart dates={shown.dates} median={shown.median} min={shown.min} max={shown.max}
+              count={shown.count} label={`Special price of ${row.label}`} className="chart short" />
           ) : <span className="muted small">No published history yet.</span>}
-          {history && idx.length > 0 && (
+          {shown.dates.length > 0 && (
             <ShowData><SimpleTable headers={['Date', 'Offers', 'Min', 'Median', 'Max']} numeric={[1, 2, 3, 4]}
-              rows={idx.map((i) => [fmtDate(dates[i]), fmtInt(history.offers[i]), fmtPLN(history.special_min[i]), fmtPLN(history.special_median[i]), fmtPLN(history.special_max[i])])} /></ShowData>
+              rows={shown.dates.map((dt, i) => [fmtDate(dt), fmtInt(shown.offers[i]), fmtPLN(shown.min[i]), fmtPLN(shown.median[i]), fmtPLN(shown.max[i])])} /></ShowData>
           )}
         </section>
         <dl className="kv">

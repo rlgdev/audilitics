@@ -259,9 +259,9 @@ The only file the Overview needs (spec 5.3, 7.1).
 
 | Key | Content |
 |---|---|
-| `run` | `date`, `status` (of the newest snapshot), `data_date` (newest `ok` date), `next_run`, `rules_version`, `bundle_hash`, `duration_s`, `snapshots_ok`, `collector_version`, `stale_after_days` |
-| `kpis` | `offers` and `models` (`{value, delta, spark}`), `discount_pct_median` (`{discount_pct_median, priced}`), `rate_min` (`{rate_min, plan_code, model, priced}`, the lowest published rate of any model and plan), `config_drops` (`{value, first_run}`) |
-| `models` | One tile per model in display order: `slug`, `name`, `segment`, `body`, `status`, `order`, `offers`, `delta`, `priced`, `special_min`, `spark` (`{special_median, priced}`, last 12 snapshots), `promos` (up to 3 badge keys), `engine_groups`, `first_seen`, `retired_on` |
+| `run` | `date`, `status` (of the newest snapshot), `data_date` (newest `ok` date), `next_run`, `rules_version`, `bundle_hash`, `compared_with` (date of the run the deltas compare with, the newest `ok` one at least 6 days older, else the previous one; null on the first), `duration_s`, `snapshots_ok`, `collector_version`, `stale_after_days` |
+| `kpis` | `offers` and `models` (`{value, delta, spark}`; `delta` against `run.compared_with`, `spark` one point per week over the last 84 days), `discount_pct_median` (`{discount_pct_median, priced}`), `rate_min` (`{rate_min, plan_code, model, priced}`, the lowest published rate of any model and plan), `config_drops` (`{value, first_run}`) |
+| `models` | One tile per model in display order: `slug`, `name`, `segment`, `body`, `status`, `order`, `offers`, `delta`, `priced`, `special_min`, `spark` (`{special_median, priced}`, one point per week over the last 84 days, as in `kpis`), `promos` (up to 3 badge keys), `engine_groups`, `first_seen`, `retired_on` |
 | `hot_configs` | Up to 24 configurations in hot-score order: `config_key`, `label`, `model`, `slug`, `segment`, `engine`, `engine_group`, `code`, `model_year`, `plan_code`, `offers`, `priced`, `special_median`, `start_price`, `drop`, `drop_pct`, `score_best`, `hot_score`, `flags`, `reasons`, `promo_counts`, `points` (`[{date, special_median, priced}]`) |
 | `hot_count`, `hot_window` | Number of hot configurations; `[start, end]` dates of the window |
 | `changes` | `date`, `previous`, `summary`, `models_new`, `models_retired`, `models_returned` of the newest changes file |

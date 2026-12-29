@@ -247,7 +247,7 @@ overrides:
 
 ## Manually retiring a model
 
-Models retire on their own after `empty_runs_to_retire: 3` runs without offers (`collector/config.yaml`). To retire one earlier, or to keep one hidden:
+Models retire on their own after at least `empty_runs_to_retire: 3` runs without offers, once `retire_after_days: 21` days have passed since they were last seen (`collector/config.yaml`). To retire one earlier, or to keep one hidden:
 
 ```yaml
 overrides:

@@ -12,11 +12,14 @@ import { FilterRow } from '../components/FilterRow';
 import { ConfigDrawer, configColumns } from '../components/tables';
 import { useData } from '../lib/data';
 import { IS_PRIVATE } from '../lib/edition';
-import { PROMO_ORDER, filterConfigs, periodSlice, useUrlState } from '../lib/filters';
+import { PROMO_ORDER, filterConfigs, useUrlState } from '../lib/filters';
 import { fmtDate, fmtDec, fmtInt, fmtPLN } from '../lib/format';
-import type { ConfigRow, ModelFile } from '../lib/types';
+import type { ConfigRow, ModelFile, PromoKey, Series } from '../lib/types';
+import { EMPTY, pick, weeklyInPeriod } from '../lib/weekly';
 
 const ModelOffers = IS_PRIVATE ? lazy(() => import('./private/ModelOffers').then((m) => ({ default: m.ModelOffers }))) : null;
+
+const fmtIndex = (v: number | null | undefined) => fmtDec(v);
 
 export function Model() {
   const { slug = '' } = useParams();
@@ -28,6 +31,23 @@ export function Model() {
   const columns = useMemo(() => configColumns(latest), [latest]);
   const tab = IS_PRIVATE && sp.get('tab') === 'offers' ? 'offers' : 'configs';
   const configKey = sp.get('config');
+
+  const allDates: string[] = file.data?.dates ?? EMPTY;
+  const tl = file.data?.timeline;
+  const keep = useMemo(() => weeklyInPeriod(allDates, f.period), [allDates, f.period]);
+  const dates = useMemo(() => pick(allDates, keep), [allDates, keep]);
+  const shown = useMemo(() => ({
+    offers: pick(tl?.offers, keep),
+    min: pick<number | null>(tl?.special_min, keep),
+    median: pick<number | null>(tl?.special_median, keep),
+    max: pick<number | null>(tl?.special_max, keep),
+    lfl: pick<number | null>(tl?.lfl_index, keep),
+    promos: Object.fromEntries(Object.entries(tl?.promo_counts ?? {}).map(([k, v]) => [k, pick<number | null>(v, keep)])) as Partial<Record<PromoKey, Series>>,
+  }), [tl, keep]);
+  const lflSeries = useMemo(() => [{ name: 'Like-for-like index', data: shown.lfl, slot: 1 }], [shown]);
+  const promoCounts = useMemo(() => Object.fromEntries(Object.entries(shown.promos).map(([k, v]) => [k, v.map((x) => x ?? 0)])), [shown]);
+  const engineSeries = useMemo(() => Object.entries(file.data?.engines ?? {}).filter(([g]) => !f.engines.length || f.engines.includes(g))
+    .map(([g, e]) => ({ name: g, data: pick(e.special_median, keep), slot: e.slot || 0, muted: !e.slot })), [file.data, f.engines, keep]);
 
   if (file.error) {
     return (
@@ -42,14 +62,8 @@ export function Model() {
   if (!d) return <div className="page loading" aria-busy="true"><p className="muted">Loading…</p></div>;
 
   const m = d.model;
-  const tl = d.timeline;
-  const [i0, i1] = periodSlice(d.dates, f.period);
-  const dates = d.dates.slice(i0, i1);
-  const sl = <T,>(a: T[]) => a.slice(i0, i1);
-  const last = tl.offers.length - 1;
-  const rates = Object.entries(tl.rates).map(([p, r]) => [p, r.rate_min[last], r.rate_median[last]] as const).filter(([, v]) => v != null);
-  const engines = Object.entries(d.engines).filter(([g]) => !f.engines.length || f.engines.includes(g));
-  const engineSeries = engines.map(([g, e]) => ({ name: g, data: sl(e.special_median), slot: e.slot || 0, muted: !e.slot }));
+  const last = d.timeline.offers.length - 1;
+  const rates = Object.entries(d.timeline.rates).map(([p, r]) => [p, r.rate_min[last], r.rate_median[last]] as const).filter(([, v]) => v != null);
   const drawerCfg = configKey ? d.configurations.find((c) => c.config_key === configKey) : undefined;
 
   return (
@@ -58,11 +72,11 @@ export function Model() {
         <span className="small"><Link to="/">Overview</Link></span>
         <h1>{m.name}</h1>
         <p className="ink2">
-          Segment {m.segment}. {fmtInt(tl.offers[last] ?? 0)} offers on {fmtDate(d.dates[last])}
-          {tl.special_min[last] != null ? `, special prices ${fmtPLN(tl.special_min[last])} to ${fmtPLN(tl.special_max[last])}` : ''}
+          Segment {m.segment}. {fmtInt(d.timeline.offers[last] ?? 0)} offers on {fmtDate(d.dates[last])}
+          {d.timeline.special_min[last] != null ? `, special prices ${fmtPLN(d.timeline.special_min[last])} to ${fmtPLN(d.timeline.special_max[last])}` : ''}
           {rates.length ? `, rates from ${rates.map(([p, v]) => `${fmtPLN(v)} (${p})`).join(', ')} net` : ''}.
           {' '}Engine groups: {m.engine_groups.join(', ') || 'none listed'}.
-          {m.status === 'retired' && ` Retired on ${fmtDate(m.retired_on)}: no offers for three runs.`}
+          {m.status === 'retired' && ` Retired on ${fmtDate(m.retired_on)}: no offers for at least three weeks.`}
           {m.possible_rename_of && ` Possibly a renamed ${m.possible_rename_of}.`}
         </p>
         <FilterRow hide={['segment', 'model']} />
@@ -71,16 +85,16 @@ export function Model() {
       <section className="grid-2" aria-label="Price trends">
         <div className="card chart-card">
           <span className="chart-title">Special price</span>
-          <span className="chart-sub">median with the min–max range at each run, PLN gross</span>
-          <RangeChart dates={dates} median={sl(tl.special_median)} min={sl(tl.special_min)} max={sl(tl.special_max)} count={sl(tl.offers)} label={`Special price of ${m.name}: median and range`} className="chart tall" />
+          <span className="chart-sub">median with the min–max range, one point per week, PLN gross</span>
+          <RangeChart dates={dates} median={shown.median} min={shown.min} max={shown.max} count={shown.offers} label={`Special price of ${m.name}: median and range`} className="chart tall" />
           <ShowData><SimpleTable headers={['Date', 'Offers', 'Min', 'Median', 'Max']} numeric={[1, 2, 3, 4]}
-            rows={dates.map((dt, i) => [fmtDate(dt), fmtInt(sl(tl.offers)[i]), fmtPLN(sl(tl.special_min)[i]), fmtPLN(sl(tl.special_median)[i]), fmtPLN(sl(tl.special_max)[i])])} /></ShowData>
+            rows={dates.map((dt, i) => [fmtDate(dt), fmtInt(shown.offers[i]), fmtPLN(shown.min[i]), fmtPLN(shown.median[i]), fmtPLN(shown.max[i])])} /></ShowData>
         </div>
         <div className="card chart-card">
           <span className="chart-title">Like-for-like price index</span>
           <span className="chart-sub">first run = 100; median price change of configurations present with {latest?.directory.min_group ?? 3}+ priced offers in two consecutive runs</span>
-          <TrendChart dates={dates} series={[{ name: 'Like-for-like index', data: sl(tl.lfl_index ?? []), slot: 1 }]} format={(v) => fmtDec(v)} axisFormat={(v) => fmtDec(v)} label={`Like-for-like price index of ${m.name}`} className="chart tall" />
-          <ShowData><SimpleTable headers={['Date', 'Index']} numeric={[1]} rows={dates.map((dt, i) => [fmtDate(dt), fmtDec(sl(tl.lfl_index ?? [])[i])])} /></ShowData>
+          <TrendChart dates={dates} series={lflSeries} format={fmtIndex} axisFormat={fmtIndex} label={`Like-for-like price index of ${m.name}`} className="chart tall" />
+          <ShowData><SimpleTable headers={['Date', 'Index']} numeric={[1]} rows={dates.map((dt, i) => [fmtDate(dt), fmtDec(shown.lfl[i])])} /></ShowData>
         </div>
       </section>
 
@@ -95,10 +109,10 @@ export function Model() {
         </div>
         <div className="card chart-card">
           <span className="chart-title">Promo mix</span>
-          <span className="chart-sub">offers per badge at each run; one offer can carry several badges</span>
-          {latest && <PromoMixChart dates={dates} counts={Object.fromEntries(Object.entries(tl.promo_counts).map(([k, v]) => [k, sl(v).map((x) => x ?? 0)]))} promos={latest.directory.promos} order={PROMO_ORDER} label={`Promo mix of ${m.name}`} />}
+          <span className="chart-sub">offers per badge, one point per week; one offer can carry several badges</span>
+          {latest && <PromoMixChart dates={dates} counts={promoCounts} promos={latest.directory.promos} order={PROMO_ORDER} label={`Promo mix of ${m.name}`} />}
           <ShowData><SimpleTable headers={['Date', ...PROMO_ORDER.map((k) => latest?.directory.promos[k].name ?? k)]} numeric={PROMO_ORDER.map((_, k) => k + 1)}
-            rows={dates.map((dt, i) => [fmtDate(dt), ...PROMO_ORDER.map((k) => fmtInt(sl(tl.promo_counts[k] ?? [])[i]))])} /></ShowData>
+            rows={dates.map((dt, i) => [fmtDate(dt), ...PROMO_ORDER.map((k) => fmtInt(shown.promos[k]?.[i]))])} /></ShowData>
         </div>
       </section>
 

@@ -21,7 +21,7 @@ const GLOSSARY: [string, string][] = [
   ['Like-for-like index', 'Median price change of configurations present in two consecutive runs, chained from 100.'],
   ['Net added / removed', 'Sum of the increases and decreases of offer counts per configuration; a lower bound of turnover.'],
   ['Hot deal', 'A configuration whose median price improved within the last 31 days.'],
-  ['Retired model', 'A model with no offers for three consecutive runs; hidden by default, history kept.'],
+  ['Retired model', 'A model with no offers for at least three weeks; hidden by default, history kept.'],
   ['Body type', 'Sportback, Limousine, Avant, SUV and so on, derived from the model name.'],
   ['When to buy', 'The collection runs with the lowest price and the highest availability in a 12-month window. It describes past runs and is no forecast or advice.'],
 ];
@@ -87,7 +87,7 @@ export function About() {
         <tbody>
           <tr><td>Discount depth D</td><td>{s.weights.D}</td><td>Percentile rank of the discount %.</td></tr>
           <tr><td>Price position P</td><td>{s.weights.P}</td><td>100 minus the percentile rank of the special price within the same model and engine group.</td></tr>
-          <tr><td>Momentum M</td><td>{s.weights.M}</td><td>Fall of the configuration’s median special price since the previous run: 0 % scores 0, {fmtPct(s.momentum_cap_pct)} or more scores 100; a configuration that is new or had fewer than {d.min_group} priced offers scores {s.momentum_new_car}.</td></tr>
+          <tr><td>Momentum M</td><td>{s.weights.M}</td><td>Fall of the configuration’s median special price compared with the run about a week earlier: 0 % scores 0, {fmtPct(s.momentum_cap_pct)} or more scores 100; a configuration that is new or had fewer than {d.min_group} priced offers scores {s.momentum_new_car}.</td></tr>
           <tr><td>Rate value R</td><td>{s.weights.R}</td><td>100 minus the percentile rank of rate ÷ special price within the same model and plan.</td></tr>
           <tr><td>Promo bonus B</td><td>up to 10</td><td>Insurance for 1 zł +{s.promo_bonus.pu}; Final Edition or +15 000 zł badge +{s.promo_bonus.fe_or_p15}; best-offer badge +{s.promo_bonus.bo}.</td></tr>
         </tbody>

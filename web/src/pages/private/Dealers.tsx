@@ -7,9 +7,10 @@ import { EmptyState, ErrorState } from '../../components/common';
 import { DataTable, type Col } from '../../components/DataTable';
 import { FilterRow } from '../../components/FilterRow';
 import { useData } from '../../lib/data';
-import { periodSlice, useUrlState } from '../../lib/filters';
+import { useUrlState } from '../../lib/filters';
 import { fmtDate, fmtInt, fmtPct } from '../../lib/format';
 import type { DealerSeries, PrivateDealers } from '../../lib/types';
+import { EMPTY, pick, weeklyInPeriod } from '../../lib/weekly';
 
 interface Row extends DealerSeries { now: number; disc: number | null; modelsShown: number }
 
@@ -36,9 +37,9 @@ export function Dealers() {
     { id: 'city', header: 'City', get: (r) => r.city },
     { id: 'nr', header: 'Dealer number', get: (r) => r.nr, hidden: true },
   ], [scoped]);
+  const dates: string[] = file.data?.dates ?? EMPTY;
+  const keep = useMemo(() => weeklyInPeriod(dates, f.period), [dates, f.period]);
   if (file.error) return <ErrorState error={file.error} />;
-  const dates = file.data?.dates ?? [];
-  const [i0, i1] = periodSlice(dates, f.period);
   return (
     <div className={`page${file.loading ? ' loading' : ''}`}>
       <div className="page-head">
@@ -52,13 +53,13 @@ export function Dealers() {
             defaultSort={{ id: 'now', desc: true }} caption="Dealers" height={520} />
           <section className="section" aria-labelledby="sm-title">
             <h2 id="sm-title">Offers per dealer over time</h2>
-            <p className="small ink2">{dates.length > 1 ? `${fmtDate(dates[i0])} to ${fmtDate(dates[i1 - 1])}` : 'One run so far.'}</p>
+            <p className="small ink2">{dates.length > 1 ? `${fmtDate(dates[keep[0]])} to ${fmtDate(dates[keep[keep.length - 1]])}` : 'One run so far.'}</p>
             <div className="small-multiples">
               {[...rows].sort((a, b) => b.now - a.now).map((d) => (
                 <div key={d.nr} className="card" style={{ display: 'grid', gap: 4 }}>
                   <span className="small" style={{ fontWeight: 600 }}>{d.name}</span>
                   <span className="xs ink2">{fmtInt(d.offers[d.offers.length - 1])} offers now</span>
-                  <Sparkline data={d.offers.slice(i0, i1)} slot={1} height={40} label={`Offers at ${d.name} over time`} />
+                  <Sparkline data={pick(d.offers, keep)} slot={1} height={40} label={`Offers at ${d.name} over time`} />
                 </div>
               ))}
             </div>

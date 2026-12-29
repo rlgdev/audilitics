@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from collector import __version__
+from collector.analytics import days_between, week_reference, weekly_indices
 from collector.config import Settings
 from collector.io import sha1_file, write_json
 from collector.lifecycle import BODIES, SEGMENTS
@@ -19,6 +20,7 @@ from collector.rules import PROMO_KEYS, Rules
 
 SLIDER_KEYS = ("bo", "fe", "l101", "pu", "be", "pks")
 STAT_FIELDS = ("special_min", "special_median", "special_max", "discount_pct_median")
+SPARK_DAYS = 84  # history of the latest.json sparklines, one point per week (spec 7.4)
 
 
 def _empty() -> dict[str, Any]:
@@ -207,11 +209,19 @@ def write_public(*, settings: Settings, rules: Rules, entries: list[dict[str, An
     newest = entries[-1] if entries else None
     t = totals
 
+    # one point per week for the sparklines; thinned over all runs first, so kept points stay put (spec 7.4)
+    week_days = int(settings.get("week_days", 6))
+    spark_at = [i for i in weekly_indices(dates, week_days) if days_between(dates[i], dates[-1]) <= SPARK_DAYS]
+    ref = week_reference(dates, n - 1, week_days)  # the run that deltas compare with
+
+    def spark(values: list[Any]) -> list[Any]:
+        return [values[i] for i in spark_at]
+
     def kpi(values: list[Any], **extra: Any) -> dict[str, Any]:
         v = values[-1] if values else None
-        p = values[-2] if len(values) > 1 else None
+        p = values[ref] if ref is not None else None
         return {"value": v, "delta": (v - p) if v is not None and p is not None else None,
-                "spark": values[-12:], **extra}
+                "spark": spark(values), **extra}
 
     rmin: dict[str, Any] = {"value": None, "plan_code": None, "model": None, "priced": 0}
     for mdl, st in (model_pub[-1] if model_pub else {}).items():
@@ -228,10 +238,10 @@ def write_public(*, settings: Settings, rules: Rules, entries: list[dict[str, An
         tiles.append({
             "slug": m["slug"], "name": m["name"], "segment": m["segment"], "body": m["body"],
             "status": m["status"], "order": m["order"], "offers": offers[-1] if offers else 0,
-            "delta": (offers[-1] - offers[-2]) if len(offers) > 1 else None,
+            "delta": (offers[-1] - offers[ref]) if ref is not None else None,
             "priced": ms["priced"][-1] if offers else 0,
             "special_min": ms["special_min"][-1] if offers else None,
-            "spark": {"special_median": ms["special_median"][-12:], "priced": ms["priced"][-12:]},
+            "spark": {"special_median": spark(ms["special_median"]), "priced": spark(ms["priced"])},
             "promos": top, "engine_groups": m["engine_groups"], "first_seen": m["first_seen"],
             "retired_on": m["retired_on"],
         })
@@ -253,6 +263,7 @@ def write_public(*, settings: Settings, rules: Rules, entries: list[dict[str, An
         "run": {
             "date": newest["date"] if newest else None, "status": newest["status"] if newest else None,
             "data_date": dates[-1] if dates else None, "next_run": next_run,
+            "compared_with": dates[ref] if ref is not None else None,
             "rules_version": newest.get("rules_version") if newest else None,
             "bundle_hash": newest.get("bundle_hash") if newest else None,
             "duration_s": newest.get("duration_s") if newest else None,

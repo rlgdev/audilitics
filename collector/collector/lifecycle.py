@@ -10,6 +10,7 @@ import re
 import unicodedata
 from typing import Any
 
+from collector.analytics import days_between
 from collector.rules import Rules
 
 SEGMENTS = ("A", "Q", "S/RS", "e-tron")
@@ -86,6 +87,7 @@ def build_directory(
     runs: list[tuple[str, list[str], list[dict[str, Any]]]],
     rules: Rules,
     empty_runs_to_retire: int = 3,
+    retire_after_days: int = 21,
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, list[dict[str, Any]]]]]:
     """runs = [(date, models_listed_by_site, observations)] for every ok snapshot, oldest first.
 
@@ -153,7 +155,8 @@ def build_directory(
                 m["code_prefixes"] = sorted(set(m["code_prefixes"]) | prefixes.get(name, set()))
             else:
                 m["empty_runs"] += 1
-                if m["status"] == "active" and m["empty_runs"] >= empty_runs_to_retire:
+                if m["status"] == "active" and m["empty_runs"] >= empty_runs_to_retire \
+                        and days_between(m["last_seen"] or m["first_seen"], date) >= retire_after_days:
                     m["status"] = "retired"
                     m["retired_on"] = date
                     ev["models_retired"].append(m)

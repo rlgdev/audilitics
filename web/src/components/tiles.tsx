@@ -5,6 +5,7 @@ import { Sparkline } from '../charts/Sparkline';
 import { useLatest } from '../app/latest';
 import { daysBetween, fmtDate, fmtDec, fmtInt, fmtPLN, fmtPct, todayIso } from '../lib/format';
 import type { Components, HotConfig, Latest, ModelTile as Tile, PromoKey } from '../lib/types';
+import { pick, weeklyIndices } from '../lib/weekly';
 import { Delta, PromoChip } from './common';
 
 export function FreshnessBar({ latest }: { latest: Latest }) {
@@ -32,16 +33,16 @@ export function FreshnessBar({ latest }: { latest: Latest }) {
   );
 }
 
-export function KpiTile({ label, value, delta, deltaFormat, upIsGood = true, sub, spark }: {
-  label: string; value: string; delta?: number | null; deltaFormat?: (n: number) => string; upIsGood?: boolean; sub?: ReactNode; spark?: (number | null)[];
+export function KpiTile({ label, value, delta, deltaFormat, upIsGood = true, sub, spark, since }: {
+  label: string; value: string; delta?: number | null; deltaFormat?: (n: number) => string; upIsGood?: boolean; sub?: ReactNode; spark?: (number | null)[]; since?: string | null;
 }) {
   return (
     <div className="card kpi">
       <span className="label">{label}</span>
       <span className="value">{value}</span>
-      {delta != null && deltaFormat && <Delta value={delta} format={deltaFormat} upIsGood={upIsGood} suffix="vs previous run" />}
+      {delta != null && deltaFormat && <Delta value={delta} format={deltaFormat} upIsGood={upIsGood} suffix={since ? `since ${fmtDate(since)}` : 'vs previous run'} />}
       {sub && <span className="sub">{sub}</span>}
-      {spark && spark.filter((v) => v != null).length > 1 && <Sparkline data={spark.slice(-12)} slot={1} />}
+      {spark && spark.filter((v) => v != null).length > 1 && <Sparkline data={spark} slot={1} />}
     </div>
   );
 }
@@ -88,7 +89,7 @@ export function HotConfigCard({ deal }: { deal: HotConfig }) {
       )}
       <span className="small ink2">Best score <strong style={{ color: 'var(--ink)' }}>{deal.score_best}</strong></span>
       <span className="chips">{top.map(([p, n]) => <PromoChip key={p} promo={p} count={n} />)}</span>
-      <Sparkline data={deal.points.map((p) => p.special_median)} slot={1} label="Median special price inside the window" />
+      <Sparkline data={pick(deal.points, weeklyIndices(deal.points.map((p) => p.date))).map((p) => p.special_median)} slot={1} label="Median special price inside the window" />
     </article>
   );
 }

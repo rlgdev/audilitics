@@ -54,6 +54,7 @@ export interface Latest {
     date: string | null; status: 'ok' | 'suspect' | 'failed' | null; data_date: string | null; next_run: string | null;
     rules_version: string | null; bundle_hash: string | null; duration_s: number | null; snapshots_ok: number;
     collector_version: string; stale_after_days: number;
+    compared_with?: string | null; // newest run about a week older than this one
   };
   kpis: {
     offers: { value: number | null; delta: number | null; spark: Series };
