@@ -6,6 +6,7 @@ const PAGES: [string, string][] = [
   ['overview', '/#/'],
   ['model', '/#/model/q5'],
   ['deals', '/#/deals'],
+  ['when-to-buy', '/#/when-to-buy'],
   ['changes', '/#/changes'],
   ['about', '/#/about'],
 ];

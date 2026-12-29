@@ -4,7 +4,7 @@ import fs from 'node:fs';
 // Public build on synthetic data (spec 12.1, 12.2): all public routes render; only aggregate files are requested;
 // no link to audi.pl; filters -> URL -> reload; CSV export; drawer; keyboard path; 375 px.
 
-const ROUTES = ['/#/', '/#/model/q5', '/#/deals', '/#/changes', '/#/about'];
+const ROUTES = ['/#/', '/#/model/q5', '/#/deals', '/#/when-to-buy', '/#/changes', '/#/about'];
 
 async function errorsOf(page: Page) {
   const errors: string[] = [];

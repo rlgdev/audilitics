@@ -4,6 +4,7 @@ import { useLatestState } from '../app/latest';
 import { ErrorState, PromoChip } from '../components/common';
 import { PLAN_ORDER, PROMO_ORDER } from '../lib/filters';
 import { fmtDate, fmtPct } from '../lib/format';
+import { BODY_ORDER } from '../lib/types';
 
 const GLOSSARY: [string, string][] = [
   ['Cena katalogowa (catalog price)', 'List price, PLN gross.'],
@@ -21,6 +22,8 @@ const GLOSSARY: [string, string][] = [
   ['Net added / removed', 'Sum of the increases and decreases of offer counts per configuration; a lower bound of turnover.'],
   ['Hot deal', 'A configuration whose median price improved within the last 31 days.'],
   ['Retired model', 'A model with no offers for three consecutive runs; hidden by default, history kept.'],
+  ['Body type', 'Sportback, Limousine, Avant, SUV and so on, derived from the model name.'],
+  ['When to buy', 'The collection runs with the lowest price and the highest availability in a 12-month window. It describes past runs and is no forecast or advice.'],
 ];
 
 export function About() {
@@ -29,6 +32,7 @@ export function About() {
   if (!latest) return <p className="muted">Loading…</p>;
   const d = latest.directory;
   const s = d.scoring;
+  const bodies = BODY_ORDER.map((b) => [b, latest.models.filter((m) => m.body === b).map((m) => m.name.replace(/^Audi /, ''))] as const).filter(([, m]) => m.length);
   return (
     <div className="page prose">
       <h1>About this dashboard</h1>
@@ -90,6 +94,15 @@ export function About() {
       </table>
       <p>score = 0.35 D + 0.25 P + 0.20 M + 0.10 R + B, rounded. Flags: lowest price seen for the configuration, biggest median drop in its model this run, new configuration.</p>
       <p>A <strong>hot deal</strong> is a configuration in stock whose median special price fell by {fmtPct(s.hot.hot_drop_pct)} or {s.hot.hot_drop_pln.toLocaleString('pl-PL')} zł or more within the last {s.hot.hot_window_days} days, reached its lowest price inside that window after a fall, or is new in the window with a best score of {s.hot.hot_new_score} or more.</p>
+
+      <h2>Body types</h2>
+      <p>The feed has no body type, so body types are derived from model names.</p>
+      {bodies.length ? (
+        <table>
+          <thead><tr><th>Body type</th><th>Models</th></tr></thead>
+          <tbody>{bodies.map(([b, m]) => <tr key={b}><th scope="row">{b}</th><td>{m.join(', ')}</td></tr>)}</tbody>
+        </table>
+      ) : <p className="small ink2">The list of models by body type is not available in the current data.</p>}
 
       <h2>Glossary</h2>
       <table><tbody>{GLOSSARY.map(([t, m]) => <tr key={t}><th scope="row">{t}</th><td>{m}</td></tr>)}</tbody></table>

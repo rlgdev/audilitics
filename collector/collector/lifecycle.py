@@ -15,6 +15,8 @@ from collector.rules import Rules
 SEGMENTS = ("A", "Q", "S/RS", "e-tron")
 # Fixed colour-slot order for engine groups (spec 8.2); anything else takes the next free slot up to 5.
 ENGINE_SLOT_ORDER = ("TFSI", "TDI", "TFSI quattro", "TDI quattro", "e-hybrid / e-tron")
+# Body types in display order; the feed has no body field, so they come from the model name (spec 4.6).
+BODIES = ("Sportback", "Limousine", "Avant", "allroad / allstreet", "SUV", "SUV Sportback", "GT", "Other")
 
 
 def slugify(name: str) -> str:
@@ -31,6 +33,25 @@ def segment_of(name: str) -> str:
     if name.startswith("Audi Q"):
         return "Q"
     return "A"
+
+
+def body_of(name: str) -> str:
+    """Body type of a model name (spec 4.6); rules/models.yaml can override it per model."""
+    if "e-tron GT" in name:
+        return "GT"
+    if "allroad" in name or "allstreet" in name:
+        return "allroad / allstreet"
+    if "Avant" in name:
+        return "Avant"
+    if "Limousine" in name:
+        return "Limousine"
+    if re.search(r"\bS?Q\d\b", name):
+        return "SUV Sportback" if "Sportback" in name else "SUV"
+    if "Sportback" in name:
+        return "Sportback"
+    if re.search(r"\b[AS]8\b", name):
+        return "Limousine"
+    return "Other"
 
 
 def engine_family(group: str | None) -> str:
@@ -101,8 +122,9 @@ def build_directory(
                 same = [m["order"] for m in models.values() if m["segment"] == seg]
                 order = (max(same) if same else max([m["order"] for m in models.values()] or [0])) + 1
             m: dict[str, Any] = {
-                "name": name, "slug": slugify(name), "segment": seg, "order": order, "status": "active",
-                "first_seen": date, "last_seen": date if counts.get(name) else None, "retired_on": None,
+                "name": name, "slug": slugify(name), "segment": seg, "body": body_of(name), "order": order,
+                "status": "active", "first_seen": date, "last_seen": date if counts.get(name) else None,
+                "retired_on": None,
                 "empty_runs": 0, "engine_groups": [], "possible_rename_of": None, "code_prefixes": [],
             }
             # A new name whose cars carry the code prefix of a retired or empty model (spec 4.6).
@@ -141,9 +163,11 @@ def build_directory(
     out = []
     for name, m in models.items():
         ov = rules.model_override(name)
-        for k in ("slug", "segment", "order", "status"):
+        for k in ("slug", "segment", "body", "order", "status"):
             if k in ov:
                 m[k] = ov[k]
+        if m["body"] not in BODIES:
+            raise ValueError(f"rules/models.yaml: unknown body {m['body']!r} for {name}")
         m["engine_slots"] = assign_engine_slots(m["engine_groups"])
         out.append(m)
     out.sort(key=lambda m: (m["order"], m["name"]))

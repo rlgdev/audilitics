@@ -26,7 +26,7 @@ from collector.analytics import (
 from collector.config import Settings
 from collector.diff import changes
 from collector.io import read_json, read_json_gz, write_json
-from collector.lifecycle import SEGMENTS, build_directory
+from collector.lifecycle import BODIES, SEGMENTS, build_directory
 from collector.public import write_public
 from collector.rules import load_rules
 
@@ -111,6 +111,8 @@ def rebuild(settings: Settings) -> dict[str, Any]:
     directory, events = build_directory(runs, rules, int(settings.get("empty_runs_to_retire", 3)))
     slug_of = {m["name"]: m["slug"] for m in directory}
     segment_of = {m["name"]: m["segment"] for m in directory}
+    body_of_model = {m["name"]: m["body"] for m in directory}
+    bodies = [b for b in BODIES if b in body_of_model.values()]
     dates = [d for d, _ in snaps]
     n = len(dates)
 
@@ -125,10 +127,12 @@ def rebuild(settings: Settings) -> dict[str, Any]:
                     "plan_code": o["plan_code"],
                 }
 
-    # LFL groups: total, each segment, each model (spec 6.1)
+    # LFL groups: total, each segment, each body, each model (spec 6.1)
     group_pred: dict[str, Callable[[str], bool]] = {"total": lambda ck: True}
     for seg in SEGMENTS:
         group_pred[f"seg:{seg}"] = lambda ck, sg=seg: cfg_info[ck]["segment"] == sg  # type: ignore[misc]
+    for b in bodies:
+        group_pred[f"body:{b}"] = lambda ck, bd=b: body_of_model[cfg_info[ck]["model"]] == bd  # type: ignore[misc]
     for m in directory:
         group_pred[f"model:{m['name']}"] = lambda ck, nm=m["name"]: cfg_info[ck]["model"] == nm  # type: ignore[misc]
 
@@ -138,10 +142,17 @@ def rebuild(settings: Settings) -> dict[str, Any]:
     cfg_summ: list[dict[str, dict[str, Any]]] = []     # per snapshot: published config -> summary
     model_pub: list[dict[str, dict[str, Any]]] = []
     seg_pub: list[dict[str, dict[str, Any]]] = []
+    body_pub: list[dict[str, dict[str, Any]]] = []
     total_pub: list[dict[str, Any]] = []
     engine_pub: list[dict[str, dict[str, dict[str, Any]]]] = []
     lfl = {k: 100.0 for k in group_pred}
     lfl_series: dict[str, list[float | None]] = {k: [] for k in group_pred}
+    # like-for-like per engine group of a model: configurations are bucketed once per snapshot instead of
+    # being rescanned for every group (spec 6.1)
+    engine_keys = {(o["model"], o["engine_group"] or "(none)") for _, offers in snaps for o in offers}
+    engine_lfl = {k: 100.0 for k in engine_keys}
+    engine_lfl_series: dict[tuple[str, str], list[float | None]] = {k: [] for k in engine_keys}
+    prev_bucket: dict[tuple[str, str], dict[str, tuple[int, float | None]]] = {}
     net: list[dict[str, tuple[int, int]]] = []
     cfg_drops_count: list[int | None] = []
     lowest_cfg: dict[str, float] = {}          # running minimum of published special_min
@@ -170,6 +181,8 @@ def rebuild(settings: Settings) -> dict[str, Any]:
         bm = by(offers, "model")
         model_pub.append({m: stats(os_, rules, mg) for m, os_ in bm.items()})
         seg_pub.append({s: stats([o for o in offers if segment_of[o["model"]] == s], rules, mg) for s in SEGMENTS})
+        body_pub.append({b: stats([o for o in offers if body_of_model[o["model"]] == b], rules, mg)
+                         for b in bodies})
         total_pub.append(stats(offers, rules, mg))
         engine_pub.append({m: {(g or "(none)"): stats(os2, rules, mg) for g, os2 in by(os_, "engine_group").items()}
                            for m, os_ in bm.items()})
@@ -182,6 +195,15 @@ def rebuild(settings: Settings) -> dict[str, Any]:
                 ratio = lfl_step(prev, cur, mg)
                 lfl[key] *= ratio if ratio else 1.0
             lfl_series[key].append(round(lfl[key], 2))
+        bucket: dict[tuple[str, str], dict[str, tuple[int, float | None]]] = {}
+        for ck, s in cp.items():
+            gk = (cfg_info[ck]["model"], cfg_info[ck]["engine_group"] or "(none)")
+            bucket.setdefault(gk, {})[ck] = (s["priced"], s["special_median"])
+        for gk in engine_keys:
+            ratio = lfl_step(prev_bucket.get(gk, {}), bucket.get(gk, {}), mg)
+            engine_lfl[gk] *= ratio if ratio else 1.0
+            engine_lfl_series[gk].append(round(engine_lfl[gk], 2))
+        prev_bucket = bucket
 
         # net stock movement per model: sum of positive and negative configuration count changes (spec 6.1)
         moves: dict[str, tuple[int, int]] = {}
@@ -355,7 +377,8 @@ def rebuild(settings: Settings) -> dict[str, Any]:
     write_public(
         settings=settings, rules=rules, entries=entries, dates=dates, directory=directory, cfg_info=cfg_info,
         cfg_pub=cfg_pub, cfg_summ=cfg_summ, flags_by_date=flags_by_date, model_pub=model_pub, seg_pub=seg_pub,
-        total_pub=total_pub, engine_pub=engine_pub, lfl_series=lfl_series, net=net, cfg_drops=cfg_drops_count,
+        body_pub=body_pub, total_pub=total_pub, engine_pub=engine_pub, lfl_series=lfl_series,
+        engine_lfl_series=engine_lfl_series, net=net, cfg_drops=cfg_drops_count,
         model_low_series=model_low_series, sliders=sliders, changes_by_date=changes_by_date, hot=hot,
         window=window,
         next_run=next_run(entries[-1]["date"], int(settings.get("min_snapshot_age_days", 6))) if entries else None)

@@ -11,6 +11,40 @@
     "configurations"
   ],
   "properties": {
+    "model": {
+      "type": "object",
+      "required": [
+        "name",
+        "slug",
+        "segment",
+        "body"
+      ]
+    },
+    "engines": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "slot",
+          "offers",
+          "priced",
+          "special_min",
+          "special_median",
+          "lfl_index"
+        ],
+        "properties": {
+          "lfl_index": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
     "configurations": {
       "type": "array",
       "items": {
