@@ -70,5 +70,14 @@
     "configurations": 207,
     "rules_version": "promo:v1/plans:v1/scoring:v1",
     "bundle_hash": "34c04b89d20fb6d27460"
+  },
+  {
+    "date": "2026-12-31",
+    "status": "ok",
+    "offers": 4838,
+    "models": 53,
+    "configurations": 207,
+    "rules_version": "promo:v1/plans:v1/scoring:v1",
+    "bundle_hash": "34c04b89d20fb6d27460"
   }
 ]
